@@ -43,3 +43,120 @@ Ogni elemento di ogni layer deve soddisfare `abs(C++ - ref) ≤ 2e-6 × max(1, a
 Poi usa in locale il checkpoint M-hist già ricevuto e i 19 vettori privati di r2 (16 validi, 3 da rifiutare). Il verificatore accetta lo stesso formato di traccia con `../private/c3-02/reference_vectors_mhist.json` come primo argomento. Verifica l’hash del file rispetto all’indice r2. Tieni in locale i pesi e i loro derivati, inclusi header, binari, tracce complete e progetti Wokwi che li incorporano. Per il relatore bastano commit, hash, riepilogo dei test e scarti. [Istruzioni per rigenerare i vettori](https://github.com/RodaRoller/esp32c3-kan-person-detection/blob/17db9a9c9e3744125ea1ff8e84cf32ea942f891b/c3-02/README.md) · [Consegna in Trello](https://trello.com/c/BnojMuIO)
 
 Il verificatore è stato provato su una traccia Python rigenerata dalle quattro LUT pubbliche F0 (14/14), su un pareggio e su input non finiti. I log C++ su PC e Wokwi e le misure del firmware VWW costituiscono la tua consegna.
+
+## 4. Riproduzione della prova C3-03 (comandi usati)
+
+Comandi eseguiti dalla cartella `c3-03/` su Windows 10/11 nativo, in PowerShell. Su Linux e macOS sono gli stessi, con `/` nei percorsi e `source .venv/bin/activate` per il venv. Le versioni dell'ambiente sono in `SETUP_AMBIENTE.md`. Per il PC: MSYS2 UCRT64 con g++ 16.2.0, CMake 4.5.1 e Ninja 1.13.2; va bene qualunque g++ o clang con C++11.
+
+### 4.1 Ambiente Python
+
+```sh
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1     # sh: source .venv/bin/activate
+python -m pip install "platformio==6.1.19" numpy
+```
+
+`numpy` serve solo al generatore degli header.
+
+### 4.2 Header F0
+
+```sh
+python tools/gen_headers.py --lut-dir ../c3-02/results/lut --vectors ../c3-02/results/reference_vectors.json --out lib/kan_data_f0 --model-id F0
+git status --short lib/kan_data_f0
+```
+
+Il generatore controlla i metadati del contratto v2 e riordina gli archi da `e = j·IN + i` a `[i][j]`. Conserva `scale` e `y_min` come bit FP16 e scrive il CRC-32 di ogni tabella. Uscita attesa: `tables: 28 arrays, 479040 B` e `vectors: 14`. L'uscita non dipende dalla data, quindi `git status` non deve segnalare modifiche rispetto al commit.
+
+### 4.3 Motore su PC
+
+```sh
+cmake -S pc -B pc/build -G Ninja
+cmake --build pc/build
+./pc/build/test_engine
+./pc/build/kan_pc results/pc-f0.jsonl
+python verify_trace.py ../c3-02/results/reference_vectors.json results/pc-f0.jsonl
+```
+
+La build usa C++11, `-ffp-contract=off -fno-fast-math` e avvisi severi.
+
+`test_engine` verifica:
+- la conversione FP16 su tutti i 65.536 valori;
+- la posizione sulla griglia ai bordi del dominio;
+- il CRC delle tabelle.
+
+`kan_pc` scrive direttamente il file, perché in PowerShell 5.1 il reindirizzamento con `>` produce UTF-16.
+
+### 4.4 Firmware: build e log
+
+```sh
+pio run -e c3_supermini -t clean
+pio run -e c3_supermini -v 2>&1 | Out-File -Encoding utf8 results/build_c3_supermini_f0.log
+```
+
+Con sh: `pio run -e c3_supermini -v > results/build_c3_supermini_f0.log 2>&1`. `platformio.ini` è quello del pacchetto, senza modifiche.
+
+Occupazione e dimensione del binario:
+
+```sh
+Select-String -Path results/build_c3_supermini_f0.log -Pattern "^RAM:|^Flash:"
+(Get-Item .pio/build/c3_supermini/firmware.bin).Length
+```
+
+Con sh: `grep -E "^(RAM|Flash):" results/build_c3_supermini_f0.log` e `stat -c %s .pio/build/c3_supermini/firmware.bin`. Con `-v` il log termina con la tabella delle sezioni dell'ELF: il suo `Total` comprende le informazioni di debug, che non vanno in flash, quindi non indica l'occupazione.
+
+### 4.5 Messaggi del firmware
+
+| Riga | Contenuto |
+|---|---|
+| `C3-03 BOOT` | Chip, clock, flash, versioni di Arduino, ESP-IDF e GCC |
+| `C3-03 RAM static buffers` | Buffer statici: `input` 256 B, `trace` 208 B, `json` 1.024 B, quest'ultimo solo nel firmware di prova |
+| `C3-03 MODEL` | Modello, byte delle tabelle in flash, esito del CRC-32 delle 28 tabelle |
+| `C3-03 TRACE BEGIN run=N` … `C3-03 TRACE END run=N` | Una riga JSON per vettore |
+| `C3-03 MEM` | Stack del task `loop`: dimensione, massimo usato, minimo libero. Heap: dimensione, libero, minimo libero |
+| `C3-03 ABORT run=N` | CRC non valido: la prova si interrompe senza calcolare i vettori, anche quando viene rilanciata da seriale |
+
+Il firmware esegue i vettori all'avvio. Ogni carattere ricevuto sulla seriale avvia una nuova esecuzione, con il numero `run` successivo. Il CRC delle tabelle viene ricontrollato a ogni esecuzione.
+
+### 4.6 Wokwi
+
+1. In VS Code apri la cartella `c3-03/` e scegli **Wokwi: Start Simulator**. `wokwi.toml` punta al firmware compilato in §4.4.
+2. Attendi le righe `C3-03 TRACE END` e `C3-03 MEM`.
+3. Copia l'intero contenuto del terminale in `results/wokwi-f0.log`, salvato in UTF-8.
+4. Estrai una sola esecuzione completa e verificala:
+
+```sh
+python tools/extract_run.py results/wokwi-f0.log results/wokwi-f0.jsonl
+python verify_trace.py ../c3-02/results/reference_vectors.json results/wokwi-f0.jsonl
+```
+
+`extract_run.py` conserva l'ultima esecuzione completa, oppure quella indicata con `--run N`. Così una seconda esecuzione, o la coda di una esecuzione partita prima dell'apertura del monitor, non produce id duplicati.
+
+Il log copiato da Wokwi comincia con le righe del bootloader in ROM. Molte righe hanno spazi iniziali: il firmware le chiude con LF senza CR, e il terminale di Wokwi va a capo senza tornare a inizio riga. `extract_run.py` e `verify_trace.py` ignorano gli spazi.
+
+### 4.7 SuperMini
+
+```sh
+pio device list
+pio run -e c3_supermini -t upload --upload-port <PORTA>
+pio device monitor -e c3_supermini --port <PORTA> --filter log2file
+```
+
+Con `monitor_dtr = 1` e `monitor_rts = 0` l'apertura del monitor non riavvia la scheda, quindi l'esecuzione di avvio può essere già passata. Premi Invio nel monitor per avviarne una nuova e attendi `C3-03 MEM`. Esci con Ctrl+C. Il filtro `log2file` salva il log in `platformio-device-monitor-<data>.log` nella cartella corrente. Poi:
+
+```sh
+python tools/extract_run.py <log del monitor> results/supermini-f0.jsonl
+python verify_trace.py ../c3-02/results/reference_vectors.json results/supermini-f0.jsonl
+```
+
+Sulla scheda le righe `C3-03 MEM` danno stack e heap reali. In Wokwi gli stessi valori dipendono dalla simulazione del runtime.
+
+### 4.8 Esiti ottenuti (riferimento per il confronto)
+
+| Prova | Esito |
+|---|---|
+| PC (Windows g++ 16.2 e Linux g++ 13), `results/pc-f0.jsonl` | PASS 14/14. Scarti massimi normalizzati: h1 2,08562439e-07, h2 1,2e-07, h3 3e-08, logit 1,49e-08. Le due tracce sono identiche byte per byte |
+| Wokwi, `results/wokwi-f0.jsonl` | PASS 14/14 con gli stessi scarti massimi. Rispetto al PC 120 valori su 700 differiscono, al massimo di 6,0e-8, per l'`expf` di newlib. Decisioni identiche |
+| Vettore di zeri (V00) | h1 identico bit per bit al riferimento, su PC e Wokwi: exp(0) è esatto |
+| Build F0 | Flash 734.736 B (56,1%), RAM statica 15.380 B (4,7%), `firmware.bin` 747.056 B. Firmware diagnostico: 245.118 B e 13.884 B |
+| Buffer statici | Ingresso 256 B, traccia 208 B, JSON 1.024 B (solo nel firmware di prova): 1.488 B |
+| Stack e heap in Wokwi | Stack del task `loop`: al massimo 1.848 B usati su 8.192. Heap: 330.276 B, liberi 309.452 B, minimo libero 304.736 B |
