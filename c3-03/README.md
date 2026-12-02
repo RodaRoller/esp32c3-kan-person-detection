@@ -61,11 +61,11 @@ python -m pip install "platformio==6.1.19" numpy
 ### 4.2 Header F0
 
 ```sh
-python tools/gen_headers.py --lut-dir ../c3-02/results/lut --vectors ../c3-02/results/reference_vectors.json --out lib/kan_data_f0 --model-id F0
+python tools/gen_headers.py --lut-dir ../c3-02/results/lut --vectors ../c3-02/results/reference_vectors.json --out lib/kan_data_f0 --model-id F0 --lut-index ../c3-02/results/lut_manifest.json
 git status --short lib/kan_data_f0
 ```
 
-Il generatore controlla i metadati del contratto v2 e riordina gli archi da `e = j·IN + i` a `[i][j]`. Conserva `scale` e `y_min` come bit FP16 e scrive il CRC-32 di ogni tabella. Uscita attesa: `tables: 28 arrays, 479040 B` e `vectors: 14`. L'uscita non dipende dalla data, quindi `git status` non deve segnalare modifiche rispetto al commit.
+Il generatore controlla i metadati del contratto v2 e riordina gli archi da `e = j·IN + i` a `[i][j]`. Conserva `scale` e `y_min` come bit FP16 e scrive il CRC-32 di ogni tabella. Con `--lut-index` confronta inoltre l'hash del contenuto di ogni layer con quello registrato in C3-02 r2. Uscita attesa: `LUT content hashes: 4/4 layers match lut_manifest.json`, `tables: 28 arrays, 479040 B` e `vectors: 14`. L'uscita non dipende dalla data, quindi `git status` non deve segnalare modifiche rispetto al commit.
 
 ### 4.3 Motore su PC
 
@@ -85,6 +85,12 @@ La build usa C++11, `-ffp-contract=off -fno-fast-math` e avvisi severi.
 - il CRC delle tabelle.
 
 `kan_pc` scrive direttamente il file, perché in PowerShell 5.1 il reindirizzamento con `>` produce UTF-16.
+
+Per vedere i margini dietro le decisioni, vettore per vettore:
+
+```sh
+python tools/decision_table.py ../c3-02/results/reference_vectors.json results/pc-f0.jsonl
+```
 
 ### 4.4 Firmware: build e log
 
@@ -135,6 +141,14 @@ Il log copiato da Wokwi comincia con le righe del bootloader in ROM. Molte righe
 
 ### 4.7 SuperMini
 
+**Binario usato in Wokwi.** Il firmware F0 eseguito in Wokwi (`results/wokwi-f0.log`) è pubblicato nella release [`c3-03-f0`](https://github.com/RodaRoller/esp32c3-kan-person-detection/releases/tag/c3-03-f0), insieme agli altri tre file da scrivere in flash. Gli SHA-256 sono in `SHA256SUMS.txt` nella stessa release. Per scrivere esattamente quel binario, con l'esptool 4.9.0 installato da PlatformIO:
+
+```sh
+python $HOME/.platformio/packages/tool-esptoolpy/esptool.py --chip esp32c3 --port <PORTA> --baud 460800 --before usb_reset --after hard_reset write_flash -z --flash_mode dio --flash_freq 80m --flash_size 4MB 0x0 bootloader.bin 0x8000 partitions.bin 0xe000 boot_app0.bin 0x10000 firmware.bin
+```
+
+Gli indirizzi sono quelli che PlatformIO usa per Arduino-ESP32 2.0.17 sull'ESP32-C3. Una ricompilazione dal tag non garantisce un binario identico byte per byte; per ricompilare e caricare:
+
 ```sh
 pio device list
 pio run -e c3_supermini -t upload --upload-port <PORTA>
@@ -160,3 +174,22 @@ Sulla scheda le righe `C3-03 MEM` danno stack e heap reali. In Wokwi gli stessi 
 | Build F0 | Flash 734.736 B (56,1%), RAM statica 15.380 B (4,7%), `firmware.bin` 747.056 B. Firmware diagnostico: 245.118 B e 13.884 B |
 | Buffer statici | Ingresso 256 B, traccia 208 B, JSON 1.024 B (solo nel firmware di prova): 1.488 B |
 | Stack e heap in Wokwi | Stack del task `loop`: al massimo 1.848 B usati su 8.192. Heap: 330.276 B, liberi 309.452 B, minimo libero 304.736 B |
+
+### 4.9 M-hist (privato)
+
+Pesi, LUT, header, binari e tracce di M-hist restano in `private/`, nella radice del repo, esclusa da git. Gli ingressi sono quelli prodotti in C3-02: `private/c3-02/lut/layer0..3.npz` e `private/c3-02/reference_vectors_mhist.json`. Da `c3-03/`:
+
+```sh
+python tools/gen_headers.py --lut-dir ../private/c3-02/lut --vectors ../private/c3-02/reference_vectors_mhist.json --out ../private/c3-03/kan_data_mhist --model-id M-hist --lut-index ../c3-02/results/checkpoint/checkpoint_summary.json --vectors-index ../c3-02/results/checkpoint/reference_vectors_mhist_index.json
+cmake -S pc -B ../private/c3-03/build-pc-mhist -G Ninja -DKAN_DATA_DIR=../private/c3-03/kan_data_mhist
+cmake --build ../private/c3-03/build-pc-mhist
+../private/c3-03/build-pc-mhist/test_engine
+mkdir ../private/c3-03/results
+../private/c3-03/build-pc-mhist/kan_pc ../private/c3-03/results/pc-mhist.jsonl
+python verify_trace.py ../private/c3-02/reference_vectors_mhist.json ../private/c3-03/results/pc-mhist.jsonl
+python tools/decision_table.py ../private/c3-02/reference_vectors_mhist.json ../private/c3-03/results/pc-mhist.jsonl
+```
+
+Il generatore si ferma se l'hash del contenuto di una LUT non coincide con `checkpoint_summary.json`, o se lo SHA-256 e gli id del file dei vettori non coincidono con `reference_vectors_mhist_index.json` (r2, SHA-256 `e077b61e62d1fcd0a5b973020a90cc0d372caa5b06f614f6eedf893ae0c03c7a`).
+
+Esito atteso: `19 vectors: 16 ok, 3 rejected`, poi `PASS 19/19 (3 rejected inputs)`: i vettori N01–N03 hanno un ingresso non finito e vengono rifiutati.

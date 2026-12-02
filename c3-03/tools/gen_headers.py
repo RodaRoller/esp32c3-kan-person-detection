@@ -7,8 +7,18 @@ contract v2 (C3-02 r2), and writes two pairs of files into the output folder:
   kan_vectors.h / kan_vectors.cpp  input vectors (ids and 64 features each)
 
 Usage (from c3-03/):
-  python tools/gen_headers.py --lut-dir ../c3-02/results/lut \
-      --vectors ../c3-02/results/reference_vectors.json --out lib/kan_data_f0 --model-id F0
+  F0 (public):
+    python tools/gen_headers.py --lut-dir ../c3-02/results/lut \
+        --vectors ../c3-02/results/reference_vectors.json --out lib/kan_data_f0 --model-id F0 \
+        --lut-index ../c3-02/results/lut_manifest.json
+  M-hist (private inputs and outputs, all under the git-ignored private/):
+    python tools/gen_headers.py --lut-dir ../private/c3-02/lut \
+        --vectors ../private/c3-02/reference_vectors_mhist.json --out ../private/c3-03/kan_data_mhist \
+        --model-id M-hist --lut-index ../c3-02/results/checkpoint/checkpoint_summary.json \
+        --vectors-index ../c3-02/results/checkpoint/reference_vectors_mhist_index.json
+
+--lut-index checks the content hash of every layer against the C3-02 r2 record;
+--vectors-index checks the SHA-256 of the vectors file and its ids against the r2 index.
 
 The output depends only on the inputs (no dates), so regenerating must give a clean git diff.
 """
@@ -37,10 +47,21 @@ EXPECTED_META = {
     "qmax": 255,
 }
 N_KNOTS = 12  # grid 5, k 3 -> 11 segments
+NPZ_ARRAYS = ("knots", "q_table", "scale", "y_min", "edge_base_scale", "edge_spline_scale", "edge_out_scale")
 
 
 def sha256(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def content_hash(arrays):
+    """Same function as C3-02 (build_reference.py, checkpoint_head.py): names, dtypes, shapes and bytes."""
+    h = hashlib.sha256()
+    for name in sorted(arrays):
+        a = np.ascontiguousarray(arrays[name])
+        h.update(f"{name}|{a.dtype.str}|{a.shape}|".encode())
+        h.update(a.tobytes())
+    return h.hexdigest()
 
 
 def scalar(npz, key):
@@ -56,9 +77,10 @@ def check_meta(npz, name):
 
 
 def load_layer(path, n_in, n_out):
-    """Load one layer and reorder every per-edge array from export order to [i][j]."""
+    """Load one layer, hash its export arrays and reorder every per-edge array to [i][j]."""
     with np.load(path, allow_pickle=False) as z:
         check_meta(z, path.name)
+        export_hash = content_hash({name: z[name] for name in NPZ_ARRAYS})
         knots = z["knots"]
         q, scale, y_min = z["q_table"], z["scale"], z["y_min"]
         coefs = [z["edge_base_scale"], z["edge_spline_scale"], z["edge_out_scale"]]
@@ -103,7 +125,7 @@ def load_layer(path, n_in, n_out):
             assert np.array_equal(layer["q"][i, j], q[e])
             assert layer["scale_f16"][i, j, 3] == scale[e, 3].view(np.uint16)
             assert layer["coef_base"][i, j] == coefs[0][e]
-        return layer
+        return layer, export_hash
 
 
 def f32_literal(value):
@@ -225,6 +247,31 @@ def write_vectors(out, model_id, vectors, dim, sources):
     return len(ids), int(np.sum(~np.isfinite(x).all(axis=1)))
 
 
+def check_lut_index(index_path, hashes):
+    """Compare the content hash of each layer with the C3-02 r2 record (F0 manifest or M-hist summary)."""
+    data = json.loads(index_path.read_text(encoding="utf-8"))
+    entries = data.get("lut_layers") or data.get("layers") or []
+    expected = {int(e["layer"]): e["content_sha256"] for e in entries}
+    for l, actual in enumerate(hashes):
+        if expected.get(l) != actual:
+            raise ValueError(f"layer {l}: content hash {actual[:12]}... differs from {index_path.name} "
+                             f"({str(expected.get(l))[:12]}...)")
+    print(f"LUT content hashes: {len(hashes)}/{len(hashes)} layers match {index_path.name}")
+
+
+def check_vectors_index(index_path, vectors_path, ids):
+    """Compare the SHA-256 and the ids of the vectors file with the C3-02 r2 index."""
+    data = json.loads(index_path.read_text(encoding="utf-8"))
+    actual = sha256(vectors_path)
+    if actual != data["private_file_sha256"]:
+        raise ValueError(f"{vectors_path.name}: SHA-256 {actual} differs from the r2 index "
+                         f"{data['private_file_sha256']}")
+    index_ids = [v["id"] for v in data["vectors"]]
+    if index_ids != ids:
+        raise ValueError(f"{vectors_path.name}: ids differ from the r2 index")
+    print(f"vectors file SHA-256 {actual} matches {index_path.name}; {len(ids)} ids match")
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--lut-dir", type=Path, required=True, help="folder with layer0.npz ... layer3.npz")
@@ -233,15 +280,22 @@ def main():
     ap.add_argument("--model-id", required=True, help="F0 or M-hist")
     ap.add_argument("--widths", default="64,24,16,8,2")
     ap.add_argument("--expected-bytes", type=int, default=479040, help="total of all arrays (C3-02 r2, §7)")
+    ap.add_argument("--lut-index", type=Path, help="C3-02 record with the content hash of each layer")
+    ap.add_argument("--vectors-index", type=Path, help="C3-02 index with the SHA-256 and ids of the vectors file")
     args = ap.parse_args()
 
     widths = [int(w) for w in args.widths.split(",")]
     paths = [args.lut_dir / f"layer{l}.npz" for l in range(len(widths) - 1)]
-    layers = [load_layer(p, widths[l], widths[l + 1]) for l, p in enumerate(paths)]
+    loaded = [load_layer(p, widths[l], widths[l + 1]) for l, p in enumerate(paths)]
+    layers = [layer for layer, _ in loaded]
+    if args.lut_index is not None:
+        check_lut_index(args.lut_index, [h for _, h in loaded])
     if any(not np.array_equal(layers[0]["knots"], layer["knots"]) for layer in layers):
         print("note: the layers have different knots (each layer uses its own)")
 
     reference = json.loads(args.vectors.read_text(encoding="utf-8"))
+    if args.vectors_index is not None:
+        check_vectors_index(args.vectors_index, args.vectors, [v["id"] for v in reference["vectors"]])
     width_in_ref = reference.get("fixture", {}).get("width")
     if width_in_ref is not None and list(width_in_ref) != widths:
         raise ValueError(f"widths {widths} differ from the reference file {width_in_ref}")
@@ -262,4 +316,7 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except (AssertionError, KeyError, OSError, ValueError) as exc:
+        raise SystemExit(f"FAIL: {exc}")
