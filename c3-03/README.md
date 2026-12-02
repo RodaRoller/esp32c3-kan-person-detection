@@ -180,6 +180,7 @@ Sulla scheda le righe `C3-03 MEM` danno stack e heap reali. In Wokwi gli stessi 
 Pesi, LUT, header, binari e tracce di M-hist restano in `private/`, nella radice del repo, esclusa da git. Gli ingressi sono quelli prodotti in C3-02: `private/c3-02/lut/layer0..3.npz` e `private/c3-02/reference_vectors_mhist.json`. Da `c3-03/`:
 
 ```sh
+.\.venv\Scripts\Activate.ps1
 python tools/gen_headers.py --lut-dir ../private/c3-02/lut --vectors ../private/c3-02/reference_vectors_mhist.json --out ../private/c3-03/kan_data_mhist --model-id M-hist --lut-index ../c3-02/results/checkpoint/checkpoint_summary.json --vectors-index ../c3-02/results/checkpoint/reference_vectors_mhist_index.json
 cmake -S pc -B ../private/c3-03/build-pc-mhist -G Ninja -DKAN_DATA_DIR=../private/c3-03/kan_data_mhist
 cmake --build ../private/c3-03/build-pc-mhist
