@@ -174,6 +174,7 @@ Sulla scheda le righe `C3-03 MEM` danno stack e heap reali. In Wokwi gli stessi 
 | Build F0 | Flash 734.736 B (56,1%), RAM statica 15.380 B (4,7%), `firmware.bin` 747.056 B. Firmware diagnostico: 245.118 B e 13.884 B |
 | Buffer statici | Ingresso 256 B, traccia 208 B, JSON 1.024 B (solo nel firmware di prova): 1.488 B |
 | Stack e heap in Wokwi | Stack del task `loop`: al massimo 1.848 B usati su 8.192. Heap: 330.276 B, liberi 309.452 B, minimo libero 304.736 B |
+| M-hist su PC (dati privati) | PASS 19/19: 16 vettori validi nella tolleranza, N01–N03 rifiutati. Scarti massimi normalizzati: h1 2,25414827e-07, h2 2,14819054e-07, h3 2,27917034e-07, logit 1,36660173e-07. Decisioni 16/16 |
 
 ### 4.9 M-hist (privato)
 
@@ -182,7 +183,7 @@ Pesi, LUT, header, binari e tracce di M-hist restano in `private/`, nella radice
 ```sh
 .\.venv\Scripts\Activate.ps1
 python tools/gen_headers.py --lut-dir ../private/c3-02/lut --vectors ../private/c3-02/reference_vectors_mhist.json --out ../private/c3-03/kan_data_mhist --model-id M-hist --lut-index ../c3-02/results/checkpoint/checkpoint_summary.json --vectors-index ../c3-02/results/checkpoint/reference_vectors_mhist_index.json
-cmake -S pc -B ../private/c3-03/build-pc-mhist -G Ninja -DKAN_DATA_DIR=../private/c3-03/kan_data_mhist
+cmake -S pc -B ../private/c3-03/build-pc-mhist -G Ninja "-DKAN_DATA_DIR=../private/c3-03/kan_data_mhist"
 cmake --build ../private/c3-03/build-pc-mhist
 ../private/c3-03/build-pc-mhist/test_engine
 mkdir ../private/c3-03/results
