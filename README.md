@@ -14,7 +14,10 @@ Each checkpoint is a folder plus a git tag on the commit that was delivered. Ope
 |---|---|---|---|---|
 | C3-01 | [`c3-01/`](c3-01/) | `c3-01` | Minimal ESP32-C3 project in Wokwi: deterministic serial output and smoke test | Approved |
 | C3-02 | [`c3-02/`](c3-02/) | `c3-02-r1` (draft), `c3-02-r2` (final) | Model contract: sources and commits, models F0 and M-hist, LUT export format, reference vectors, acceptance criterion, Flash/RAM, proposed perimeter | Approved |
-| C3-03 | [`c3-03/`](c3-03/) | `c3-03-f0` (F0 checkpoint) | Port of the head 64→24→16→8→2 on precomputed features: header generator, C++ engine, PC harness, ESP32-C3 firmware. F0: 14/14 on PC and in Wokwi. Commands and results: [`c3-03/README.md`](c3-03/README.md) | F0 approved; M-hist in progress |
+| C3-03 | [`c3-03/`](c3-03/) | `c3-03-f0` (F0 checkpoint) | Port of the head 64→24→16→8→2 on precomputed features: header generator, C++ engine, PC harness, ESP32-C3 firmware. F0: 14/14 on PC and in Wokwi. M-hist (private data, PC): 19/19, with the 16 valid vectors within tolerance in every layer, 16/16 decisions and the 3 non-finite inputs rejected; the private file is checked against the `c3-02-r2` index. Commands and results: [`c3-03/README.md`](c3-03/README.md) | F0 approved; M-hist verified on PC by the supervisor |
+
+- **C3-03, developed here** with AI assistance (Claude), then run, verified and documented by the author: header generator with the r2 hash checks, C++ engine (`lib/kan_head`), PC harness and tests, ESP32-C3 firmware, trace and verification tools.
+- **C3-03, reused:** the supervisor's C3-03 package (PlatformIO and Wokwi configuration, `verify_trace.py`) and the numerical contract and LUT export of `lut-kan` `0041397` (formulas, not code); the `lut-kan-ids` engine was studied as a base, not copied. Details: [`c3-03/README.md`](c3-03/README.md), section 5.
 
 The C++ engine is in [`c3-03/lib/kan_head/`](c3-03/lib/kan_head/). The F0 firmware run in Wokwi, with the other files to flash and their SHA-256, is in the release [`c3-03-f0`](https://github.com/RodaRoller/esp32c3-kan-person-detection/releases/tag/c3-03-f0).
 

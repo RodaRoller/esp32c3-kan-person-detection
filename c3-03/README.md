@@ -195,3 +195,38 @@ python tools/decision_table.py ../private/c3-02/reference_vectors_mhist.json ../
 Il generatore si ferma se l'hash del contenuto di una LUT non coincide con `checkpoint_summary.json`, o se lo SHA-256 e gli id del file dei vettori non coincidono con `reference_vectors_mhist_index.json` (r2, SHA-256 `e077b61e62d1fcd0a5b973020a90cc0d372caa5b06f614f6eedf893ae0c03c7a`).
 
 Esito atteso: `19 vectors: 16 ok, 3 rejected`, poi `PASS 19/19 (3 rejected inputs)`: i vettori N01–N03 hanno un ingresso non finito e vengono rifiutati.
+
+#### Verifica del file privato originale contro l'indice del tag `c3-02-r2`
+
+`tools/verify_private_index.py` legge l'indice direttamente dal tag (`git show c3-02-r2:…`), non dalla copia nella cartella di lavoro. Poi confronta lo SHA-256 del file privato, il `model_id` e i 19 id, nello stesso ordine:
+
+```sh
+python tools/verify_private_index.py --file ../private/c3-02/reference_vectors_mhist.json
+```
+
+Estratto dell'uscita sul file privato originale, quello usato in C3-03:
+
+```text
+tag      c3-02-r2 -> commit 17db9a9c9e3744125ea1ff8e84cf32ea942f891b
+SHA-256  file  e077b61e62d1fcd0a5b973020a90cc0d372caa5b06f614f6eedf893ae0c03c7a
+SHA-256  index e077b61e62d1fcd0a5b973020a90cc0d372caa5b06f614f6eedf893ae0c03c7a  match
+model_id file 'M-hist', index 'M-hist'  match
+ids      19/19 match in the same order
+         R01_confident_person, R02_confident_no_person, R03_near_argmax_above, R04_near_argmax_below
+         R05_near_historical_above, R06_near_historical_below, R07_most_inputs_out_of_domain_l0, R08_most_negative_h1
+         R09_most_out_of_domain_l3, R10_false_negative, S00_zeros, S01_knots
+         S02_knots_shifted, S03_lut_samples, S04_sample_midpoints, S05_out_of_domain
+         N01_nan, N02_pos_inf, N03_neg_inf
+RESULT   PASS
+```
+
+Un JSON rigenerato dal checkpoint storico può non coincidere byte per byte con l'originale: nella prova del relatore, su Linux, lo SHA-256 comincia con `338656c7`. I valori float calcolati con torch e numpy possono cambiare nelle ultime cifre tra macchine e versioni delle librerie. Per questo l'hash r2 va verificato sul file originale. Con un file rigenerato lo script segnala `FAIL: SHA-256`, ma la verifica numerica con `verify_trace.py` resta valida: il relatore ha ottenuto 16 decisioni concordi e i 3 rifiuti.
+
+## 5. Codice riutilizzato e contributo personale
+
+| Parte | Origine |
+|---|---|
+| `platformio.ini`, `wokwi.toml`, `diagram.json`, `verify_trace.py`, firmware diagnostico | Pacchetto C3-03 del relatore, invariato (commit `5c6aad4`) |
+| Regole numeriche del motore: segmento, posizione, dequantizzazione, interpolazione, SiLU, fuori dominio | Contratto v2 e export LUT di [lut-kan](https://github.com/KuznetsovKarazin/lut-kan) `0041397`, fissati in C3-02. Riprese le formule, non il codice |
+| Struttura generale: tabelle come array C in flash, harness seriale | Motore C++ di [lut-kan-ids](https://github.com/KuznetsovKarazin/lut-kan-ids) `b0660d0`, studiato come base; nessun codice copiato |
+| Generatore, motore (`lib/kan_head`), programmi del PC e test, firmware C3-03, `extract_run.py`, `decision_table.py`, `verify_private_index.py`, README §4–5 | Sviluppati in questo repository con l'assistenza di un modello di IA (Claude), eseguiti, verificati e documentati dall'autore |
