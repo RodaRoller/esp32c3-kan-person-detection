@@ -1,6 +1,6 @@
 # C3-04 · Protocollo di misura: tempi e memoria della testa KAN/LUT
 
-Versione 1 · 8/12/2026 · Autore: Alfredo Febbrari · Revisore: Oleksandr Kuznetsov · **Da approvare prima delle misure.**
+Versione 1.1 · 9/12/2026 · Autore: Alfredo Febbrari · Revisore: Oleksandr Kuznetsov · **Da approvare prima delle misure.**
 
 Il protocollo viene fissato prima di raccogliere i dati. Grandezze, parametri, statistiche e criteri di validità non si modificano dopo aver visto gli esiti. Un'eventuale modifica produce una nuova versione, con data e motivo.
 
@@ -45,7 +45,7 @@ Il protocollo viene fissato prima di raccogliere i dati. Grandezze, parametri, s
 ### 3.3 Condizioni
 
 - **CPU a 160 MHz fissi:** `board_build.f_cpu = 160000000L`; la gestione energetica (DFS) non è abilitata nella configurazione del framework.
-- **Flash DIO a 80 MHz.** Le tabelle (479.040 B) restano in flash e vengono lette attraverso la cache da 16 KB, come nell'uso reale: i miss di cache fanno parte del tempo misurato.
+- **Flash QIO a 80 MHz.** L'intestazione dell'immagine dichiara DIO, che il ROM di avvio legge su qualunque flash; il bootloader scelto da PlatformIO per la scheda `esp32-c3-devkitm-1` (`bootloader_qio_80m`) abilita poi il QIO. Il modo effettivo è quello letto dal firmware nel controller della flash e riportato nella riga META (`flash_mode`). Le tabelle (479.040 B) restano in flash e vengono lette attraverso la cache da 16 KB, come nell'uso reale: i miss di cache fanno parte del tempo misurato.
 - **Interruzioni abilitate** (tick di FreeRTOS a 1 kHz, USB): il loro costo rientra nel tempo misurato. Prima di ogni misura c'è una pausa di 1 tick (`vTaskDelay(1)`), fuori dalla finestra: la misura comincia subito dopo un tick, mentre il task idle e lo stack USB lavorano fuori dalla finestra.
 - **Seriale ferma durante le misure:** i campioni restano in RAM e si stampano dopo l'ultima misura.
 - Wi-Fi e Bluetooth non vengono inizializzati.
@@ -108,14 +108,14 @@ Le figure di heap e stack si leggono nel run 1, prima dei task di misura dello s
 | Oggetto | Dove | Identità |
 |---|---|---|
 | Configurazione | `c3-04/platformio.ini` (piattaforma, pacchetti e flag di C3-03, più `lib_extra_dirs`), `wokwi.toml`, `diagram.json` | SHA-256 nel manifesto |
-| Firmware | `c3-04/src/main.cpp`, motore `c3-03/lib/kan_head` | SHA-256 nel manifesto; SHA-256 di `firmware.elf` stampato nel log (riga META) |
+| Firmware | `c3-04/src/main.cpp`, motore `c3-03/lib/kan_head` | SHA-256 nel manifesto; primi 16 caratteri esadecimali dello SHA-256 di `firmware.elf` stampati nel log (riga META) |
 | Tabelle | `c3-03/lib/kan_data_f0/kan_tables.*`, generate da `c3-02/results/lut/layer0..3.npz` | SHA-256 nel manifesto; CRC-32 verificato dal firmware a ogni run |
 | Ingressi | 14 vettori F0 in `c3-03/lib/kan_data_f0/kan_vectors.*` | SHA-256 nel manifesto |
 | Uscite attese | `c3-02/results/reference_vectors.json` (SHA-256 `45de23c5e712379909bf4d979abca2403e27ebd3a998033da3f40a96179a4729`) | — |
 | Procedura | Questo documento, `c3-04/tools/*.py`, `c3-03/verify_trace.py` | SHA-256 nel manifesto |
 | Binari | `firmware.elf`, `firmware.bin`, `bootloader.bin`, `partitions.bin`, `boot_app0.bin` | Manifesto e release (`SHA256SUMS.txt`) |
 
-**Catena di tracciabilità.** Il log riporta lo `elf_sha256` del binario. Il manifesto (`tools/freeze_manifest.py`) lega quello SHA-256 al commit e agli SHA-256 di sorgenti, ingressi e procedura. `log_to_csv.py --freeze` interrompe la conversione se lo SHA-256 del log e quello del manifesto non coincidono.
+**Catena di tracciabilità.** Il log riporta in `elf_sha256` i primi 16 caratteri esadecimali (64 bit) dello SHA-256 di `firmware.elf`. È quanto restituisce `esp_ota_get_app_elf_sha256()` in Arduino-ESP32 2.0.17 (IDF 4.4, `CONFIG_APP_RETRIEVE_LEN_ELF_SHA = 16`), la stessa lunghezza che IDF stampa all'avvio; 64 bit bastano a distinguere i binari di questo lavoro. Lo SHA-256 completo è nel manifesto (`tools/freeze_manifest.py`), che lo lega al commit e agli SHA-256 di sorgenti, ingressi e procedura. `log_to_csv.py --freeze` interrompe la conversione se il prefisso del log non è l'inizio dello SHA-256 nel manifesto, o se è più corto di 16 caratteri.
 
 ## 7. Procedura
 
@@ -125,7 +125,7 @@ Le figure di heap e stack si leggono nel run 1, prima dei task di misura dello s
    - `python tools/freeze_manifest.py`;
    - commit del manifesto e del log di build;
    - release dei binari.
-2. **Wokwi:** avvio della simulazione, attesa di `READY`, un carattere nel terminale, attesa di `C3-04 DONE run=1`, poi copia del terminale in un file.
+2. **Wokwi:** avvio della simulazione, attesa di `READY`, un carattere nel terminale, attesa di `C3-04 DONE run=1`, poi copia del terminale in un file. Fra `TIMING BEGIN` e `TIMING END` il firmware non stampa nulla per tutta la fase di misura: non è un blocco.
 3. **SuperMini** (relatore):
    - scrittura in flash dei binari della release con esptool;
    - `pio device monitor --filter log2file`;
@@ -158,7 +158,7 @@ Fissati prima delle misure. Una sessione è valida se:
 2. `verify_trace.py` sulla traccia del run dà PASS 14/14;
 3. `same_output` vale 100/100 per ogni vettore;
 4. i parametri sono quelli del protocollo: 10 giri di warm-up e 100 misurati;
-5. lo SHA-256 dell'ELF nel log coincide con il manifesto e con la release.
+5. il prefisso dello SHA-256 dell'ELF nel log è l'inizio di quello nel manifesto, e gli SHA-256 dei binari della release coincidono con il manifesto.
 
 Per usare i cicli serve inoltre `cycles_valid = 1`; altrimenti si riportano i soli µs, dichiarandolo.
 
@@ -174,3 +174,11 @@ Una sessione non valida si riporta come tale, con il motivo. Non si ripete in mo
 - `forward_stack_net` viene misurato in un task dedicato: lo stesso codice con la stessa profondità di chiamata, ma non nello stesso task del firmware applicativo.
 - `ram_data_peak_estimate` esclude il codice in IRAM e i dati della ROM.
 - Nessuna misura di energia.
+- Il log identifica il binario con 64 bit dello SHA-256 dell'ELF, non con l'hash completo (§6).
+
+## 11. Revisioni
+
+| Versione | Data | Modifiche | Motivo |
+|---|---|---|---|
+| 1 | 8/12/2026 | Prima stesura | — |
+| 1.1 | 9/12/2026 | §3.3: flash QIO, non DIO. §6 e §9: confronto sul prefisso di 16 caratteri dello SHA-256 dell'ELF; `log_to_csv.py` adeguato, e ora indica dove si interrompe un log incompleto. §7: nessuna stampa durante la fase di misura. | Prova a secco in Wokwi: il firmware stampa 16 caratteri dello SHA-256 e `flash_mode=qio`; la v1 riportava DIO, il modo scritto nell'intestazione dell'immagine. Firmware, parametri e statistiche invariati; il criterio 5 cambia solo nel modo di confrontare lo SHA-256. Nessun tempo era stato raccolto: il log del primo run in Wokwi si interrompe dopo `TIMING BEGIN` ed è conservato come tentativo incompleto. |

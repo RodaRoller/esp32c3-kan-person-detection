@@ -2,13 +2,13 @@
 
 Misura del tempo di inferenza della sola testa 64→24→16→8→2 e della memoria, sul firmware F0, in Wokwi e sulla ESP32-C3 SuperMini. Il protocollo è in [`C3-04_protocollo.md`](C3-04_protocollo.md): perimetro, timer, warm-up, ripetizioni, statistiche, memoria e criteri di validità.
 
-**Stato (8/12/2026):** protocollo v1, firmware, modelli CSV e script pronti, da approvare. Nessuna misura fisica disponibile: la prova sulla SuperMini è a cura del relatore.
+**Stato (9/12/2026):** protocollo v1.1, firmware, modelli CSV e script pronti, da approvare. Nessuna misura fisica disponibile: la prova sulla SuperMini è a cura del relatore.
 
 ## 1. Contenuto
 
 | File | Origine | Contenuto |
 |---|---|---|
-| `C3-04_protocollo.md` | Nuovo | Protocollo di misura, versione 1 |
+| `C3-04_protocollo.md` | Nuovo | Protocollo di misura, versione 1.1 |
 | `platformio.ini` | Da `c3-03/platformio.ini` (pacchetto del relatore) | Stessa piattaforma, stessi pacchetti e stessi flag. Cambiano il nome dell'ambiente (`c3_timing`) e `lib_extra_dirs = ../c3-03/lib`, che compila motore e dati F0 di C3-03 senza copiarli |
 | `wokwi.toml`, `diagram.json` | Da `c3-03/` | Stesso circuito; `wokwi.toml` punta alla build `c3_timing` |
 | `src/main.cpp` | Nuovo | Firmware di misura: META, CRC, TRACE, TIMER, TIMING, RAM/MEM, STACK |
@@ -48,7 +48,7 @@ Il manifesto avvisa se i sorgenti elencati non sono committati.
 
 1. In VS Code apri la cartella `c3-04/` e scegli **Wokwi: Start Simulator**.
 2. Attendi la riga `C3-04 READY`, poi fai clic nel terminale di Wokwi e premi Invio.
-3. Attendi `C3-04 DONE run=1`: la simulazione delle 1.540 inferenze può richiedere qualche minuto.
+3. Attendi `C3-04 DONE run=1`: la simulazione delle 1.540 inferenze può richiedere diversi minuti. Fra `TIMING BEGIN` e `TIMING END` il terminale resta fermo: è previsto, i campioni restano in RAM fino alla fine. Che la simulazione avanzi si vede dal tempo simulato nella barra di stato di Wokwi.
 4. Copia l'intero contenuto del terminale in `results/wokwi-timing-f0.log`, salvato in UTF-8.
 
 Poi:
@@ -59,11 +59,11 @@ python ../c3-03/verify_trace.py ../c3-02/results/reference_vectors.json results/
 python tools/summarize_timing.py results/wokwi-timing-f0_timing_raw.csv --out results/wokwi-timing-f0_summary.csv
 ```
 
-`log_to_csv.py` usa il run 1 (opzione `--run` per sceglierne un altro). Si ferma se il run è incompleto, se il CRC è errato o se lo SHA-256 dell'ELF nel log non coincide con il manifesto. I tempi di Wokwi sono simulati: servono a provare la procedura (protocollo, §5).
+`log_to_csv.py` usa il run 1 (opzione `--run` per sceglierne un altro). Si ferma se il run è incompleto, se il CRC è errato o se lo SHA-256 dell'ELF nel log (i primi 16 caratteri esadecimali) non è l'inizio di quello nel manifesto. I tempi di Wokwi sono simulati: servono a provare la procedura (protocollo, §5).
 
 ### 2.3 SuperMini (relatore)
 
-Il binario di misura è nella release [`c3-04-timing-f0`](https://github.com/RodaRoller/esp32c3-kan-person-detection/releases/tag/c3-04-timing-f0), con `bootloader.bin`, `partitions.bin`, `boot_app0.bin` e `SHA256SUMS.txt`. Dopo aver controllato gli SHA-256:
+Il binario di misura è nella release [`c3-04-timing-f0-r1`](https://github.com/RodaRoller/esp32c3-kan-person-detection/releases/tag/c3-04-timing-f0-r1), con `bootloader.bin`, `partitions.bin`, `boot_app0.bin` e `SHA256SUMS.txt`. Dopo aver controllato gli SHA-256:
 
 ```sh
 python $HOME/.platformio/packages/tool-esptoolpy/esptool.py --chip esp32c3 --port <PORTA> --baud 460800 --before usb_reset --after hard_reset write_flash -z --flash_mode dio --flash_freq 80m --flash_size 4MB 0x0 bootloader.bin 0x8000 partitions.bin 0xe000 boot_app0.bin 0x10000 firmware.bin

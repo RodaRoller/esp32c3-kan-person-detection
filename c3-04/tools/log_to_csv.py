@@ -11,6 +11,7 @@ with --run. Outputs, for the parts present in the log:
   <prefix>_trace.jsonl      the TRACE block of that run, for verify_trace.py
   <prefix>_timing_raw.csv   one row per timed sample (C3-04 firmware only)
   <prefix>_memory.csv       one row per memory figure, from the log and, if given, from the build log
+The column elf_sha256 holds what the firmware prints: the first 16 hex digits of the SHA-256 of firmware.elf.
 """
 
 import argparse
@@ -34,7 +35,7 @@ def tokens(text):
 def new_run(number):
     return {"run": number, "meta": {}, "protocol": {}, "model": {}, "timer": {}, "ram": {}, "mem": {},
             "stack": {}, "trace": [], "samples": {}, "cycles": {}, "complete": False, "abort": None,
-            "trace_complete": False, "legacy": False}
+            "trace_complete": False, "legacy": False, "last": ""}
 
 
 def parse_c304(lines):
@@ -52,9 +53,11 @@ def parse_c304(lines):
         if kind == "META":
             current = runs[int(kv["run"])] = new_run(int(kv["run"]))
             current["meta"] = kv
+            current["last"] = line[:60]
             continue
-        if current is None:
+        if current is None or kind == "READY":
             continue
+        current["last"] = line[:60]
         if kind == "PROTOCOL":
             current["protocol"] = kv
         elif kind == "MODEL":
@@ -125,6 +128,18 @@ def parse_c303(lines):
 
 BUILD_RAM = re.compile(r"^RAM:\s+\[.*\]\s+[\d.]+%\s+\(used (\d+) bytes from (\d+) bytes\)", re.M)
 BUILD_FLASH = re.compile(r"^Flash:\s+\[.*\]\s+[\d.]+%\s+\(used (\d+) bytes from (\d+) bytes\)", re.M)
+
+
+# The firmware prints the ELF SHA-256 with esp_ota_get_app_elf_sha256(), which in Arduino-ESP32 2.0.17
+# (IDF 4.4, CONFIG_APP_RETRIEVE_LEN_ELF_SHA = 16) returns only its first 16 hex digits, as IDF prints at boot.
+MIN_ELF_SHA_HEX = 16
+HEX = set("0123456789abcdef")
+
+
+def elf_prefix_matches(printed, full):
+    """True if the hex prefix printed in the log is long enough and starts the full SHA-256 of firmware.elf."""
+    return (len(printed) >= MIN_ELF_SHA_HEX and set(printed) <= HEX and len(full) == 64
+            and full.startswith(printed))
 
 
 def sha256_file(path):
@@ -222,7 +237,8 @@ def main():
     ap.add_argument("--out-prefix", type=Path, required=True)
     ap.add_argument("--run", type=int, help="run number (default: the first complete run)")
     ap.add_argument("--build-log", type=Path, help="PlatformIO build log of the same binary, for Flash and RAM")
-    ap.add_argument("--freeze", type=Path, help="freeze manifest: its firmware.elf SHA-256 must match the log")
+    ap.add_argument("--freeze", type=Path,
+                    help="freeze manifest: its firmware.elf SHA-256 must start with the prefix printed in the log")
     args = ap.parse_args()
 
     lines = args.log.read_text(encoding="utf-8-sig", errors="replace").splitlines()
@@ -237,7 +253,10 @@ def main():
     if run["abort"]:
         sys.exit(f"FAIL: run {number} aborted: {run['abort']}")
     if not run["complete"]:
-        sys.exit(f"FAIL: run {number} is incomplete; complete runs: {complete}")
+        stop = f"; the log stops after '{run['last']}'" if run.get("last") else ""
+        sys.exit(f"FAIL: run {number} is incomplete{stop}; complete runs: {complete}\n"
+                 f"  The timing phase prints nothing between TIMING BEGIN and TIMING END: "
+                 f"copy the log only after 'C3-04 DONE run={number}'.")
     if run["model"].get("crc", "ok").lower() != "ok":
         sys.exit(f"FAIL: run {number}: table CRC {run['model'].get('crc')}")
 
@@ -251,11 +270,13 @@ def main():
 
     if args.freeze is not None:
         frozen = json.loads(args.freeze.read_text(encoding="utf-8"))
-        elf = frozen.get("binaries", {}).get("firmware.elf", {}).get("sha256")
-        if not ctx["elf_sha256"] or elf != ctx["elf_sha256"]:
-            sys.exit(f"FAIL: ELF SHA-256 in the log ({ctx['elf_sha256'][:16]}) differs from {args.freeze.name} "
-                     f"({str(elf)[:16]})")
-        print(f"ELF SHA-256 matches {args.freeze.name} (commit {frozen.get('git', {}).get('commit', '?')[:12]})")
+        elf = str(frozen.get("binaries", {}).get("firmware.elf", {}).get("sha256", "")).lower()
+        printed = ctx["elf_sha256"].lower()
+        if not elf_prefix_matches(printed, elf):
+            sys.exit(f"FAIL: ELF SHA-256 in the log ({printed or 'not printed'}) does not match {args.freeze.name} "
+                     f"({elf[:16] or 'missing'}...); at least {MIN_ELF_SHA_HEX} hex digits are required")
+        print(f"ELF SHA-256 matches {args.freeze.name}: the log prints the first {len(printed)} hex digits "
+              f"(commit {frozen.get('git', {}).get('commit', '?')[:12]})")
 
     prefix = args.out_prefix
     prefix.parent.mkdir(parents=True, exist_ok=True)
