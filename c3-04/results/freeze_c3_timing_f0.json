@@ -1,6 +1,6 @@
 {
   "git": {
-    "commit": "be81279100fe933265e170f33cfda760a9e84b67",
+    "commit": "7554c122f43d4ca35b8d4330725c2c7f92dab762",
     "modified_or_untracked": []
   },
   "binaries": {
@@ -114,16 +114,16 @@
   },
   "procedure": {
     "c3-04/C3-04_protocollo.md": {
-      "sha256": "3d68a14d13728044f8ced6d1372d21c741702f91bf90ad10c9eba8afbec4c306",
-      "bytes": 13796
+      "sha256": "c27a5b1b21769d387479aeae1fa5f9493f09b5f5adb289c04ede180cb6643a11",
+      "bytes": 15565
     },
     "c3-04/tools/csv_schema.py": {
       "sha256": "1f11ceba4780ff90bbad818acdffa52c0a7976dacdc4312029cbc3cdbe785918",
       "bytes": 2002
     },
     "c3-04/tools/log_to_csv.py": {
-      "sha256": "54d4ce6f0a39b92d03c11807b508a16768b82659dc98a20f4a85046ad4d0add9",
-      "bytes": 14243
+      "sha256": "56d3120ea0aaefd0205578b7f8b481d30a3de5142d3c0687d6a4902503eebf77",
+      "bytes": 15496
     },
     "c3-04/tools/summarize_timing.py": {
       "sha256": "6a95b8fe98a84bc5b130c44929c04e506e7771f67613e95eb635fdff6cbac777",
