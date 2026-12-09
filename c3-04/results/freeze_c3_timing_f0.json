@@ -1,0 +1,141 @@
+{
+  "git": {
+    "commit": "be81279100fe933265e170f33cfda760a9e84b67",
+    "modified_or_untracked": []
+  },
+  "binaries": {
+    "firmware.elf": {
+      "sha256": "27be693ecba79bad4458909dd89028b9e7ac5da1f199554d4318cc207291c04a",
+      "bytes": 6846140,
+      "env": "c3_timing"
+    },
+    "firmware.bin": {
+      "sha256": "38b0153def725e508cc478e3f98ac3183d605bd1da9bb5b9f9dc6c6cb7fbf979",
+      "bytes": 752704,
+      "env": "c3_timing"
+    },
+    "bootloader.bin": {
+      "sha256": "30d47ab1f344cfa69f6b2f718ffa72fc7baea6db047eaabefea162db29e6821c",
+      "bytes": 13248,
+      "env": "c3_timing"
+    },
+    "partitions.bin": {
+      "sha256": "148b959cbff1c38aa8e1d5c0ba9d612c54997b945e56a63f41223eef650653a1",
+      "bytes": 3072,
+      "env": "c3_timing"
+    },
+    "boot_app0.bin": {
+      "sha256": "f94c5d786a7a8fab06ac5d10e33bf37711a6697636dc037559ea19cc410a17f0",
+      "bytes": 8192,
+      "source": "framework-arduinoespressif32/tools/partitions"
+    }
+  },
+  "configuration": {
+    "c3-04/platformio.ini": {
+      "sha256": "691ec9a5c114ad3a1cb4e8b8f557bc864c1a33ebaef5c1f5cc2238e37ecd944d",
+      "bytes": 941
+    },
+    "c3-04/wokwi.toml": {
+      "sha256": "75dfc2c4f8cabcd33055e6a943a1da2b47a8d89115027a75487396cb8d676947",
+      "bytes": 109
+    },
+    "c3-04/diagram.json": {
+      "sha256": "505c4f6253e4a8d9a62b202ff33cf9ae58c21ea60849b16dd06d121762af05ba",
+      "bytes": 304
+    }
+  },
+  "firmware_sources": {
+    "c3-04/src/main.cpp": {
+      "sha256": "1134a99e303494e4c7a72bd8f016c8dd6f7a494b37bbc6e152ae5b1c27f20732",
+      "bytes": 16930
+    },
+    "c3-03/lib/kan_head/kan_engine.h": {
+      "sha256": "24f3a6a4c412b2e02c5f21657cbed0d9f068f6195904c09e8f95c631ea8405c6",
+      "bytes": 6400
+    },
+    "c3-03/lib/kan_head/kan_head.h": {
+      "sha256": "66063c147804e3ad0c3ccf5fe777afc71299334a4ec2e8c1eebc89f307d2f410",
+      "bytes": 1411
+    },
+    "c3-03/lib/kan_head/kan_head.cpp": {
+      "sha256": "04cdeebbef3b015c0a8319b08d79687e14f14b51457489f3ec1ca24939088c44",
+      "bytes": 2870
+    },
+    "c3-03/lib/kan_head/kan_trace.h": {
+      "sha256": "48d777b64b7681a0bc697364a4a253eca92ed9e3fb6fd764b949cab6ad3e0d7e",
+      "bytes": 674
+    },
+    "c3-03/lib/kan_head/kan_trace.cpp": {
+      "sha256": "3a093309419d55a2ad2a263ef067fb81d4f5db563d84af4726787ed92f6aafa3",
+      "bytes": 2145
+    }
+  },
+  "tables": {
+    "c3-03/lib/kan_data_f0/kan_tables.h": {
+      "sha256": "f6ab616181898e7b694d391ce182da168f79e8c07bf198a251e032aeff98bab3",
+      "bytes": 4164
+    },
+    "c3-03/lib/kan_data_f0/kan_tables.cpp": {
+      "sha256": "cd3b84b8b3003f71ceb361de625587e199b7f0366a2ae0ee1b76af6bfd3cb4db",
+      "bytes": 2154275
+    },
+    "c3-02/results/lut/layer0.npz": {
+      "sha256": "41717b5aa8ddedaeac532a496597b172dcfed67a41f74c3d38e2e63456051252",
+      "bytes": 222241
+    },
+    "c3-02/results/lut/layer1.npz": {
+      "sha256": "45cde91382d7af4ed1a282dd090e09be5a112788bf57234b970a6cf7b2e0b2ea",
+      "bytes": 60978
+    },
+    "c3-02/results/lut/layer2.npz": {
+      "sha256": "e5796676cbb189b2ff8ca29f3be5823b42d5148502ea85ad4c1afd4333bf767d",
+      "bytes": 24705
+    },
+    "c3-02/results/lut/layer3.npz": {
+      "sha256": "c2dee45065780da88227072d2e673e659eab16a44242381d0ee97c409cc86e4a",
+      "bytes": 7046
+    }
+  },
+  "inputs": {
+    "c3-03/lib/kan_data_f0/kan_vectors.h": {
+      "sha256": "83a0375e5738290107083f6151b9a4945757c18928d33ef0b21e994a8acbb94d",
+      "bytes": 975
+    },
+    "c3-03/lib/kan_data_f0/kan_vectors.cpp": {
+      "sha256": "869ad072888194081d4ebb3ef2fc76e2ffd1f2a36006d1addebb102574ec2ab6",
+      "bytes": 13331
+    }
+  },
+  "expected_outputs": {
+    "c3-02/results/reference_vectors.json": {
+      "sha256": "45de23c5e712379909bf4d979abca2403e27ebd3a998033da3f40a96179a4729",
+      "bytes": 64335
+    }
+  },
+  "procedure": {
+    "c3-04/C3-04_protocollo.md": {
+      "sha256": "3d68a14d13728044f8ced6d1372d21c741702f91bf90ad10c9eba8afbec4c306",
+      "bytes": 13796
+    },
+    "c3-04/tools/csv_schema.py": {
+      "sha256": "1f11ceba4780ff90bbad818acdffa52c0a7976dacdc4312029cbc3cdbe785918",
+      "bytes": 2002
+    },
+    "c3-04/tools/log_to_csv.py": {
+      "sha256": "54d4ce6f0a39b92d03c11807b508a16768b82659dc98a20f4a85046ad4d0add9",
+      "bytes": 14243
+    },
+    "c3-04/tools/summarize_timing.py": {
+      "sha256": "6a95b8fe98a84bc5b130c44929c04e506e7771f67613e95eb635fdff6cbac777",
+      "bytes": 6435
+    },
+    "c3-04/tools/freeze_manifest.py": {
+      "sha256": "f814e7a704cd4bfb48c1c07ea188670aa7f23d344f03bf1d069d5532c95d100c",
+      "bytes": 4294
+    },
+    "c3-03/verify_trace.py": {
+      "sha256": "4c455a3837f4aad32e0dd5c90126c694866e54033c6677d86a0e9eefcb73a12b",
+      "bytes": 3717
+    }
+  }
+}
