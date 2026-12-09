@@ -1,0 +1,99 @@
+# C3-04 · Tempi e memoria della testa KAN/LUT su ESP32-C3
+
+Misura del tempo di inferenza della sola testa 64→24→16→8→2 e della memoria, sul firmware F0, in Wokwi e sulla ESP32-C3 SuperMini. Il protocollo è in [`C3-04_protocollo.md`](C3-04_protocollo.md): perimetro, timer, warm-up, ripetizioni, statistiche, memoria e criteri di validità.
+
+**Stato (8/12/2026):** protocollo v1, firmware, modelli CSV e script pronti, da approvare. Nessuna misura fisica disponibile: la prova sulla SuperMini è a cura del relatore.
+
+## 1. Contenuto
+
+| File | Origine | Contenuto |
+|---|---|---|
+| `C3-04_protocollo.md` | Nuovo | Protocollo di misura, versione 1 |
+| `platformio.ini` | Da `c3-03/platformio.ini` (pacchetto del relatore) | Stessa piattaforma, stessi pacchetti e stessi flag. Cambiano il nome dell'ambiente (`c3_timing`) e `lib_extra_dirs = ../c3-03/lib`, che compila motore e dati F0 di C3-03 senza copiarli |
+| `wokwi.toml`, `diagram.json` | Da `c3-03/` | Stesso circuito; `wokwi.toml` punta alla build `c3_timing` |
+| `src/main.cpp` | Nuovo | Firmware di misura: META, CRC, TRACE, TIMER, TIMING, RAM/MEM, STACK |
+| `tools/csv_schema.py` | Nuovo | Colonne dei CSV; rigenera i modelli in `templates/` |
+| `tools/log_to_csv.py` | Nuovo | Log seriale → traccia JSONL, CSV dei campioni, CSV della memoria. Legge anche i log del firmware C3-03 |
+| `tools/summarize_timing.py` | Nuovo | CSV dei campioni → riepilogo per vettore e aggregato, separato per piattaforma |
+| `tools/freeze_manifest.py` | Nuovo | SHA-256 di configurazione, sorgenti, ingressi, uscite attese, procedura e binari, con il commit |
+| `templates/*.csv` | Generati da `csv_schema.py` | Modelli con la sola intestazione |
+| `results/` | Prodotti delle esecuzioni | Log di build, manifesto, log seriali, CSV, riepiloghi |
+
+Il motore (`c3-03/lib/kan_head`) e i dati F0 (`c3-03/lib/kan_data_f0`) sono quelli approvati in C3-03 e non vengono modificati.
+
+## 2. Comandi
+
+Tutti i comandi si lanciano dalla cartella `c3-04/`. Si usa il venv di C3-03, che contiene PlatformIO 6.1.19. Gli script Python usano solo la libreria standard.
+
+```sh
+..\c3-03\.venv\Scripts\Activate.ps1        # sh: source ../c3-03/.venv/bin/activate
+```
+
+### 2.1 Build e congelamento
+
+Prima si committano i sorgenti; poi si compila e si congela. Il manifesto registra il commit da cui viene il binario.
+
+```sh
+pio run -e c3_timing -t clean
+pio run -e c3_timing -v 2>&1 | Out-File -Encoding utf8 results/build_c3_timing_f0.log
+Select-String -Path results/build_c3_timing_f0.log -Pattern "^RAM:|^Flash:"
+python tools/freeze_manifest.py --env c3_timing --out results/freeze_c3_timing_f0.json
+```
+
+Con sh: `pio run -e c3_timing -v > results/build_c3_timing_f0.log 2>&1` e `grep -E "^(RAM|Flash):" results/build_c3_timing_f0.log`.
+
+Il manifesto avvisa se i sorgenti elencati non sono committati.
+
+### 2.2 Wokwi
+
+1. In VS Code apri la cartella `c3-04/` e scegli **Wokwi: Start Simulator**.
+2. Attendi la riga `C3-04 READY`, poi fai clic nel terminale di Wokwi e premi Invio.
+3. Attendi `C3-04 DONE run=1`: la simulazione delle 1.540 inferenze può richiedere qualche minuto.
+4. Copia l'intero contenuto del terminale in `results/wokwi-timing-f0.log`, salvato in UTF-8.
+
+Poi:
+
+```sh
+python tools/log_to_csv.py results/wokwi-timing-f0.log --platform wokwi --out-prefix results/wokwi-timing-f0 --build-log results/build_c3_timing_f0.log --freeze results/freeze_c3_timing_f0.json
+python ../c3-03/verify_trace.py ../c3-02/results/reference_vectors.json results/wokwi-timing-f0_trace.jsonl
+python tools/summarize_timing.py results/wokwi-timing-f0_timing_raw.csv --out results/wokwi-timing-f0_summary.csv
+```
+
+`log_to_csv.py` usa il run 1 (opzione `--run` per sceglierne un altro). Si ferma se il run è incompleto, se il CRC è errato o se lo SHA-256 dell'ELF nel log non coincide con il manifesto. I tempi di Wokwi sono simulati: servono a provare la procedura (protocollo, §5).
+
+### 2.3 SuperMini (relatore)
+
+Il binario di misura è nella release [`c3-04-timing-f0`](https://github.com/RodaRoller/esp32c3-kan-person-detection/releases/tag/c3-04-timing-f0), con `bootloader.bin`, `partitions.bin`, `boot_app0.bin` e `SHA256SUMS.txt`. Dopo aver controllato gli SHA-256:
+
+```sh
+python $HOME/.platformio/packages/tool-esptoolpy/esptool.py --chip esp32c3 --port <PORTA> --baud 460800 --before usb_reset --after hard_reset write_flash -z --flash_mode dio --flash_freq 80m --flash_size 4MB 0x0 bootloader.bin 0x8000 partitions.bin 0xe000 boot_app0.bin 0x10000 firmware.bin
+pio device monitor -e c3_timing --port <PORTA> --filter log2file
+```
+
+Nel monitor attendi `C3-04 READY`, premi Invio una volta e attendi `C3-04 DONE run=1`; poi esci con Ctrl+C. Il filtro `log2file` salva il log in `platformio-device-monitor-<data>.log`: rinominalo in `results/supermini-timing-f0.log` e convertilo con `--platform supermini`, con gli stessi comandi della §2.2.
+
+Il log della prova F0 con la release `c3-03-f0` si analizza con gli strumenti di C3-03 (`extract_run.py`, `verify_trace.py`). Per la memoria:
+
+```sh
+python tools/log_to_csv.py results/supermini-f0.log --platform supermini --out-prefix results/supermini-f0
+```
+
+## 3. Esiti
+
+Da compilare dopo le misure. Tempi e memoria di Wokwi (simulati) e della SuperMini (fisici) vanno in righe separate.
+
+| Prova | Piattaforma | Esito |
+|---|---|---|
+| Equivalenza del binario di misura (TRACE) | Wokwi | — |
+| Tempi della testa F0 | Wokwi (simulato) | — |
+| Prova F0, release `c3-03-f0` | SuperMini (fisico) | — |
+| Tempi della testa F0 | SuperMini (fisico) | — |
+
+## 4. Codice riutilizzato e contributo personale
+
+| Parte | Origine |
+|---|---|
+| Piattaforma, pacchetti, flag, `diagram.json`, `verify_trace.py` | Pacchetto C3-03 del relatore |
+| Motore e dati F0 | C3-03, approvato, invariato |
+| Impostazione della misura | Ripresa e ampliata dal firmware di [lut-kan-ids](https://github.com/KuznetsovKarazin/lut-kan-ids) `b0660d0` (`micros()` attorno all'inferenza; protocollo, §3.7) |
+| Protocollo, firmware di misura, script e modelli CSV | Sviluppati in questo repository con l'assistenza di un modello di IA (Claude), eseguiti, verificati e documentati dall'autore |
