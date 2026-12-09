@@ -1,0 +1,16 @@
+platform,measurement_kind,firmware,elf_sha256,model_id,run,cpu_mhz,warmup_rounds,timed_rounds,vector_id,status,n,t_us_min,t_us_p05,t_us_p25,t_us_median,t_us_mean,t_us_p75,t_us_p95,t_us_max,t_us_iqr,t_us_stdev,t_us_cv_pct,cycles_median,cycles_per_us_median,same_output,checks
+wokwi,simulated,c3-04-timing,27be693ecba79bad,F0,1,160,10,100,V00_zeros,ok,100,199763,199763.0,199763.0,199763.0,199763.3,199763.0,199763.0,199778,0.0,2.1,0.0,,,100/100,cycles_invalid
+wokwi,simulated,c3-04-timing,27be693ecba79bad,F0,1,160,10,100,V01_knots,ok,100,200071,200071.0,200071.0,200071.0,200071.5,200071.0,200071.0,200086,0.0,2.6,0.0,,,100/100,cycles_invalid
+wokwi,simulated,c3-04-timing,27be693ecba79bad,F0,1,160,10,100,V02_knots_shifted,ok,100,200230,200230.0,200230.0,200230.0,200230.3,200230.0,200230.0,200246,0.0,2.3,0.0,,,100/100,cycles_invalid
+wokwi,simulated,c3-04-timing,27be693ecba79bad,F0,1,160,10,100,V03_lut_samples,ok,100,209991,209991.0,209991.0,209991.0,209991.3,209991.0,209991.0,210007,0.0,2.3,0.0,,,100/100,cycles_invalid
+wokwi,simulated,c3-04-timing,27be693ecba79bad,F0,1,160,10,100,V04_sample_midpoints,ok,100,213343,213343.0,213343.0,213343.0,213343.3,213343.0,213343.0,213358,0.0,2.1,0.0,,,100/100,cycles_invalid
+wokwi,simulated,c3-04-timing,27be693ecba79bad,F0,1,160,10,100,V05_out_of_domain,ok,100,112646,112646.0,112646.0,112646.0,112646.2,112646.0,112646.0,112662,0.0,1.6,0.0,,,100/100,cycles_invalid
+wokwi,simulated,c3-04-timing,27be693ecba79bad,F0,1,160,10,100,V06_relu_like_small,ok,100,213051,213051.0,213051.0,213051.0,213051.3,213051.0,213051.0,213067,0.0,2.3,0.0,,,100/100,cycles_invalid
+wokwi,simulated,c3-04-timing,27be693ecba79bad,F0,1,160,10,100,V07_relu_like_wide,ok,100,201027,201027.0,201027.0,201027.0,201027.5,201027.0,201027.0,201043,0.0,2.7,0.0,,,100/100,cycles_invalid
+wokwi,simulated,c3-04-timing,27be693ecba79bad,F0,1,160,10,100,V08_uniform_domain,ok,100,214579,214579.0,214579.0,214579.0,214579.2,214579.0,214579.0,214595,0.0,1.6,0.0,,,100/100,cycles_invalid
+wokwi,simulated,c3-04-timing,27be693ecba79bad,F0,1,160,10,100,V09_normal,ok,100,211996,211996.0,211996.0,211996.0,211996.3,211996.0,211996.0,212012,0.0,2.3,0.0,,,100/100,cycles_invalid
+wokwi,simulated,c3-04-timing,27be693ecba79bad,F0,1,160,10,100,V10_uniform_positive,ok,100,214528,214528.0,214528.0,214528.0,214528.5,214528.0,214528.0,214543,0.0,2.6,0.0,,,100/100,cycles_invalid
+wokwi,simulated,c3-04-timing,27be693ecba79bad,F0,1,160,10,100,V11_constant_half,ok,100,214229,214229.0,214229.0,214229.0,214229.2,214229.0,214229.0,214245,0.0,1.6,0.0,,,100/100,cycles_invalid
+wokwi,simulated,c3-04-timing,27be693ecba79bad,F0,1,160,10,100,V12_person_branch_1,ok,100,188846,188846.0,188846.0,188846.0,188846.5,188846.0,188846.0,188862,0.0,2.7,0.0,,,100/100,cycles_invalid
+wokwi,simulated,c3-04-timing,27be693ecba79bad,F0,1,160,10,100,V13_person_branch_2,ok,100,181588,181589.0,181589.0,181589.0,181589.1,181589.0,181589.0,181604,0.0,1.5,0.0,,,100/100,cycles_invalid
+wokwi,simulated,c3-04-timing,27be693ecba79bad,F0,1,160,10,100,ALL_OK,ok,1400,112646,112646.0,199763.0,205517.0,198278.1,213343.0,214579.0,214595,13580.0,25744.0,13.0,,,1400/1400,cycles_invalid

@@ -2,7 +2,7 @@
 
 Misura del tempo di inferenza della sola testa 64→24→16→8→2 e della memoria, sul firmware F0, in Wokwi e sulla ESP32-C3 SuperMini. Il protocollo è in [`C3-04_protocollo.md`](C3-04_protocollo.md): perimetro, timer, warm-up, ripetizioni, statistiche, memoria e criteri di validità.
 
-**Stato (9/12/2026):** protocollo v1.1, firmware, modelli CSV e script pronti, da approvare. Nessuna misura fisica disponibile: la prova sulla SuperMini è a cura del relatore.
+**Stato (9/12/2026):** protocollo v1.1 da approvare; prova a secco in Wokwi completata e valida (§3). Nessuna misura fisica disponibile: la prova sulla SuperMini è a cura del relatore.
 
 ## 1. Contenuto
 
@@ -80,14 +80,20 @@ python tools/log_to_csv.py results/supermini-f0.log --platform supermini --out-p
 
 ## 3. Esiti
 
-Da compilare dopo le misure. Tempi e memoria di Wokwi (simulati) e della SuperMini (fisici) vanno in righe separate.
+Tempi e memoria di Wokwi (simulati) e della SuperMini (fisici) stanno in righe separate. Le grandezze del binario (build) non dipendono dalla piattaforma.
 
 | Prova | Piattaforma | Esito |
 |---|---|---|
-| Equivalenza del binario di misura (TRACE) | Wokwi | — |
-| Tempi della testa F0 | Wokwi (simulato) | — |
+| Equivalenza del binario di misura (TRACE) | Wokwi | PASS 14/14, errore normalizzato massimo 2,1·10⁻⁷ (h1); traccia identica a quella Wokwi di C3-03 |
+| Determinismo (`same_output`) | Wokwi | 100/100 su ogni vettore |
+| Tempi della testa F0 | Wokwi (simulato) | Mediane da 112.646 µs (`V05_out_of_domain`) a 214.579 µs (`V08_uniform_domain`); scarto max − min ≤ 16 µs per vettore; contatore di cicli non valido in Wokwi (`cycles_valid=0`): solo µs. Tempi simulati, non del chip (protocollo, §5) |
+| Memoria del binario | build | RAM statica 29.656 B (9,1%); flash 739.958 B (56,5% di app0), di cui tabelle 479.040 B |
+| Memoria a runtime | Wokwi (simulato) | Stack netto di `forward()` 280 B; picco di heap del firmware 25.540 B (framework e task inclusi) |
 | Prova F0, release `c3-03-f0` | SuperMini (fisico) | — |
 | Tempi della testa F0 | SuperMini (fisico) | — |
+| Memoria a runtime | SuperMini (fisico) | — |
+
+Sessione Wokwi (protocollo v1.1, tag `c3-04-timing-f0-r1`): `results/wokwi-timing-f0.log`, run 1, valida secondo i criteri del §9. File derivati: `_trace.jsonl`, `_timing_raw.csv`, `_memory.csv`, `_summary.csv`. Tentativo precedente, dichiarato e non usato: `results/wokwi-timing-f0_attempt1_incomplete.log`, copiato durante la fase di misura, prima di `DONE`.
 
 ## 4. Codice riutilizzato e contributo personale
 

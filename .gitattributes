@@ -1,0 +1,4 @@
+# Serial logs: their SHA-256 is recorded in the CSV files (log_sha256), so git stores them byte for byte,
+# with no CRLF -> LF conversion, whatever core.autocrlf says on the machine that commits them.
+c3-04/results/wokwi-*.log -text
+c3-04/results/supermini-*.log -text
