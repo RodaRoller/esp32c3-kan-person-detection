@@ -1,6 +1,6 @@
 # C3-04 · Protocollo di misura: tempi e memoria della testa KAN/LUT
 
-Versione 1.1 · 9/12/2026 · Autore: Alfredo Febbrari · Revisore: Oleksandr Kuznetsov · **Da approvare prima delle misure.**
+Versione 1.2 · 13/12/2026 · Autore: Alfredo Febbrari · Revisore: Oleksandr Kuznetsov · **Scelte di misura approvate dal relatore:** interrupt abilitati e inclusi nella misura, run 1 come riferimento, 10 giri di warm-up e 100 misurati.
 
 Il protocollo viene fissato prima di raccogliere i dati. Grandezze, parametri, statistiche e criteri di validità non si modificano dopo aver visto gli esiti. Un'eventuale modifica produce una nuova versione, con data e motivo.
 
@@ -67,7 +67,11 @@ Il protocollo viene fissato prima di raccogliere i dati. Grandezze, parametri, s
 
 ### 3.6 Run di riferimento
 
-Il firmware non misura all'avvio: stampa `READY` ogni 2 s e avvia un run per ogni carattere ricevuto sulla seriale. Il run 1 parte quindi con il monitor già collegato e l'USB a riposo. **Il run 1 è il riferimento.** I run successivi servono a valutare la ripetibilità; le loro figure di heap includono i task di misura dello stack dei run precedenti (§4).
+Il firmware non misura all'avvio: stampa `READY` ogni 2 s e avvia un run per ogni carattere ricevuto sulla seriale. Il run 1 parte quindi con il monitor già collegato e l'USB a riposo. **Il run 1 è il riferimento.**
+
+- **Nessuna sostituzione automatica.** Se il run 1 manca o è incompleto, la conversione si ferma: gli script non passano da soli a un altro run.
+- **Un run successivo si usa solo se dichiarato:** indicato esplicitamente (`--run N`) e motivato (`--reason`). Il motivo finisce nei CSV (`run_role = additional`, `run_reason`) e nel rapporto.
+- I run successivi servono anche a valutare la ripetibilità; le loro figure di heap includono i task di misura dello stack dei run precedenti (§4).
 
 ### 3.7 Rispetto al protocollo di lut-kan-ids
 
@@ -100,7 +104,8 @@ Le figure di heap e stack si leggono nel run 1, prima dei task di misura dello s
 - **Lo stesso binario** gira in Wokwi e sulla SuperMini. Il binario di misura è pubblicato in una release, con gli SHA-256 (§6).
 - **Wokwi** (`measurement_kind = simulated`): i tempi sono tempi simulati, e il modello di temporizzazione (cache, flash, latenza delle istruzioni) non è quello del chip. In Wokwi la misura serve a provare procedura e strumenti: non se ne traggono conclusioni sulle prestazioni.
 - **SuperMini** (`measurement_kind = physical`): solo il log reale raccolto dal relatore. La scheda è identificata nel log da revisione del chip e MAC.
-- **Mai insieme:** i dati simulati e quelli fisici non compaiono mai nella stessa riga di riepilogo. Il riepilogo raggruppa per piattaforma, tipo di misura, firmware, SHA-256 dell'ELF, modello e run.
+- **Mai insieme:** i dati simulati e quelli fisici non compaiono mai nella stessa riga di riepilogo. Il riepilogo raggruppa per sessione: piattaforma, tipo di misura, firmware, SHA-256 dell'ELF, modello, log e run.
+- **Confronto nel rapporto:** i tempi simulati compaiono accanto a quelli fisici, in colonne separate, solo per caratterizzare il simulatore (rapporto fra i tempi e ordinamento dei vettori per costo). Non si usano per stimare né per correggere i tempi del chip.
 - **Il test hardware si considera eseguito solo quando esiste il log reale.**
 
 ## 6. Oggetti congelati e tracciabilità
@@ -112,7 +117,7 @@ Le figure di heap e stack si leggono nel run 1, prima dei task di misura dello s
 | Tabelle | `c3-03/lib/kan_data_f0/kan_tables.*`, generate da `c3-02/results/lut/layer0..3.npz` | SHA-256 nel manifesto; CRC-32 verificato dal firmware a ogni run |
 | Ingressi | 14 vettori F0 in `c3-03/lib/kan_data_f0/kan_vectors.*` | SHA-256 nel manifesto |
 | Uscite attese | `c3-02/results/reference_vectors.json` (SHA-256 `45de23c5e712379909bf4d979abca2403e27ebd3a998033da3f40a96179a4729`) | — |
-| Procedura | Questo documento, `c3-04/tools/*.py`, `c3-03/verify_trace.py` | SHA-256 nel manifesto |
+| Procedura | Questo documento, `c3-04/tools/*.py`, `c3-04/tests/test_tools.py`, `c3-03/verify_trace.py` | SHA-256 nel manifesto |
 | Binari | `firmware.elf`, `firmware.bin`, `bootloader.bin`, `partitions.bin`, `boot_app0.bin` | Manifesto e release (`SHA256SUMS.txt`) |
 
 **Catena di tracciabilità.** Il log riporta in `elf_sha256` i primi 16 caratteri esadecimali (64 bit) dello SHA-256 di `firmware.elf`. È quanto restituisce `esp_ota_get_app_elf_sha256()` in Arduino-ESP32 2.0.17 (IDF 4.4, `CONFIG_APP_RETRIEVE_LEN_ELF_SHA = 16`), la stessa lunghezza che IDF stampa all'avvio; 64 bit bastano a distinguere i binari di questo lavoro. Lo SHA-256 completo è nel manifesto (`tools/freeze_manifest.py`), che lo lega al commit e agli SHA-256 di sorgenti, ingressi e procedura. `log_to_csv.py --freeze` interrompe la conversione se il prefisso del log non è l'inizio dello SHA-256 nel manifesto, o se è più corto di 16 caratteri.
@@ -131,10 +136,12 @@ Le figure di heap e stack si leggono nel run 1, prima dei task di misura dello s
    - `pio device monitor --filter log2file`;
    - attesa di `READY`, poi Invio una volta;
    - attesa di `C3-04 DONE run=1`, poi uscita dal monitor.
-4. **Analisi:**
-   - `tools/log_to_csv.py`, con la piattaforma dichiarata, il log di build e il manifesto;
+4. **Analisi**, sui log originali, che restano in `results/` accanto ai CSV:
+   - `python -m unittest discover -s tests`: prova degli strumenti, anche su log alterati;
+   - `tools/log_to_csv.py`, con la piattaforma dichiarata, il log di build e il manifesto (obbligatorio per i log C3-04), sul run 1;
    - `verify_trace.py` sulla traccia estratta;
-   - `tools/summarize_timing.py` sui CSV grezzi.
+   - `tools/summarize_timing.py` sui CSV grezzi;
+   - `tools/report_tables.py`, che scrive le tabelle del rapporto (`C3-04_rapporto.md`) dai file di sessione.
 
 I comandi completi sono in `c3-04/README.md`.
 
@@ -146,19 +153,29 @@ I comandi completi sono in `c3-04/README.md`.
   - RAM, MEM, STACK, DONE; ABORT in caso di errore.
   - I campioni stanno su 28 righe invece che su 1.400 perché il terminale di VS Code conserva 1.000 righe di storico.
 - **CSV.** I modelli, con la sola intestazione, sono in `c3-04/templates/`; le colonne sono definite in `tools/csv_schema.py`.
-  - `timing_raw.csv`: un campione per riga, con il contesto completo (piattaforma, tipo di misura, firmware, ELF, chip, clock, framework, parametri del protocollo);
-  - `memory.csv`: una figura per riga, con unità, fonte e nota;
-  - `timing_summary.csv`: una riga per vettore e le righe aggregate, con la colonna `checks`.
+  - `timing_raw.csv`: un campione per riga, con il contesto completo (piattaforma, tipo di misura, log, run con ruolo e motivo, firmware, ELF, chip, clock, framework, parametri del protocollo);
+  - `memory.csv`: una figura per riga, con unità, fonte e nota. Le grandezze del binario (log di build, `sizeof`, costanti del firmware) hanno `measurement_kind = static`: valgono su ogni piattaforma. Quelle misurate a runtime hanno il tipo della sessione (`simulated` o `physical`);
+  - `timing_summary.csv`: una riga per vettore e le righe aggregate, per sessione. La colonna `checks` riporta i problemi di validità: in un riepilogo scritto vale sempre `ok`. La colonna `notes` riporta i limiti dichiarati: `cycles_invalid` (solo µs), `additional_run` (run diverso dal riferimento).
+- **Rapporto.** Le tabelle di `C3-04_rapporto.md` stanno fra marcatori `<!-- tab:… -->` e sono generate da `tools/report_tables.py`; `--check` verifica che corrispondano ai file di sessione.
 
 ## 9. Criteri di validità di una sessione
 
-Fissati prima delle misure. Una sessione è valida se:
+Fissati prima delle misure. Una sessione è il run 1 di un log (o il run dichiarato secondo il §3.6). È valida se:
 
 1. il CRC delle tabelle è corretto (`crc=ok`) e non compare nessun `ABORT`;
-2. `verify_trace.py` sulla traccia del run dà PASS 14/14;
-3. `same_output` vale 100/100 per ogni vettore;
-4. i parametri sono quelli del protocollo: 10 giri di warm-up e 100 misurati;
-5. il prefisso dello SHA-256 dell'ELF nel log è l'inizio di quello nel manifesto, e gli SHA-256 dei binari della release coincidono con il manifesto.
+2. è completa:
+   - il run termina con `DONE`;
+   - TRACE, SAMPLES e CYCLES contengono tutti i 14 vettori del file di riferimento, una sola volta e nello stato atteso;
+   - ogni vettore ha 100 campioni interi;
+   - sono presenti le righe TIMER, TIMING BEGIN ed END, RAM, MEM e STACK;
+3. `verify_trace.py` sulla traccia del run dà PASS 14/14;
+4. `same_output` vale 100/100 per ogni vettore;
+5. i parametri sono quelli approvati: 10 giri di warm-up e 100 misurati, ordine round robin, pausa di 1 tick, finestra `head::forward`;
+6. il prefisso dello SHA-256 dell'ELF nel log è l'inizio di quello nel manifesto, il file di riferimento è quello congelato, e gli SHA-256 dei binari della release coincidono con il manifesto.
+
+**Controllo automatico.** `log_to_csv.py` verifica i criteri 1, 2, 4, 5 e 6 (per la parte che dipende dal log) prima di scrivere qualunque file. Una sessione che non li soddisfa è dichiarata non valida, con l'elenco dei problemi, e non produce CSV. `summarize_timing.py` ripete sui CSV i controlli di completezza e di determinismo e, se fallisce, non scrive il riepilogo. Il criterio 3 si verifica con `verify_trace.py`, che `report_tables.py` riusa per le tabelle.
+
+Per il log del firmware C3-03 (prova F0) valgono i criteri 1, 2 e 3, con la traccia completa e le righe RAM e MEM del suo formato.
 
 Per usare i cicli serve inoltre `cycles_valid = 1`; altrimenti si riportano i soli µs, dichiarandolo.
 
@@ -182,3 +199,4 @@ Una sessione non valida si riporta come tale, con il motivo. Non si ripete in mo
 |---|---|---|---|
 | 1 | 8/12/2026 | Prima stesura | — |
 | 1.1 | 9/12/2026 | §3.3: flash QIO, non DIO. §6 e §9: confronto sul prefisso di 16 caratteri dello SHA-256 dell'ELF; `log_to_csv.py` adeguato, e ora indica dove si interrompe un log incompleto. §7: nessuna stampa durante la fase di misura. | Prova a secco in Wokwi: il firmware stampa 16 caratteri dello SHA-256 e `flash_mode=qio`; la v1 riportava DIO, il modo scritto nell'intestazione dell'immagine. Firmware, parametri e statistiche invariati; il criterio 5 cambia solo nel modo di confrontare lo SHA-256. Nessun tempo era stato raccolto: il log del primo run in Wokwi si interrompe dopo `TIMING BEGIN` ed è conservato come tentativo incompleto. |
+| 1.2 | 13/12/2026 | §3.6: nessuna sostituzione automatica del run 1; un run successivo solo con `--run N` e `--reason`, registrati nei CSV. §9: criteri di completezza espliciti, controllati da `log_to_csv.py` e `summarize_timing.py`; una sessione incompleta è dichiarata non valida e non produce file; `--freeze` obbligatorio per i log C3-04, con il controllo del file di riferimento congelato. §8: `run_role` e `run_reason`; `measurement_kind = static` per le grandezze del binario; `checks` separato da `notes`; riepilogo per sessione (log compreso). §5: confronto con la simulazione solo come caratterizzazione del simulatore. §7: test degli strumenti e generatore delle tabelle del rapporto. | Richieste del relatore sulla verifica degli script: (1) con il run 1 incompleto `log_to_csv.py` sceglieva da solo il primo run completo; (2) togliendo una riga SAMPLES produceva un CSV con 13 vettori e 1.300 campioni. Inoltre: il messaggio "rows with checks to review" mescolava validità e limiti dichiarati, e le grandezze del binario risultavano `simulated`. Firmware, parametri e statistiche invariati; scelte di misura approvate dal relatore. I CSV della sessione Wokwi sono rigenerati dallo stesso log. |

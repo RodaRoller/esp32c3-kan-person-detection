@@ -28,7 +28,8 @@ GROUPS = {
     "inputs": ["c3-03/lib/kan_data_f0/kan_vectors.h", "c3-03/lib/kan_data_f0/kan_vectors.cpp"],
     "expected_outputs": ["c3-02/results/reference_vectors.json"],
     "procedure": ["c3-04/C3-04_protocollo.md", "c3-04/tools/csv_schema.py", "c3-04/tools/log_to_csv.py",
-                  "c3-04/tools/summarize_timing.py", "c3-04/tools/freeze_manifest.py", "c3-03/verify_trace.py"],
+                  "c3-04/tools/summarize_timing.py", "c3-04/tools/report_tables.py", "c3-04/tools/freeze_manifest.py",
+                  "c3-04/tests/test_tools.py", "c3-03/verify_trace.py"],
 }
 BINARIES = ["firmware.elf", "firmware.bin", "bootloader.bin", "partitions.bin"]
 BOOT_APP0 = Path.home() / ".platformio/packages/framework-arduinoespressif32/tools/partitions/boot_app0.bin"
