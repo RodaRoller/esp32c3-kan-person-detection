@@ -34,7 +34,7 @@ Protocollo: `C3-04_protocollo.md`, versione 1.2. Le scelte di misura sono state 
 <!-- tab:oggetti -->
 | Oggetto | Identità |
 |---|---|
-| Commit del congelamento | `7554c122f43d4ca35b8d4330725c2c7f92dab762` |
+| Commit del congelamento | `4d0f9044af412b61bb6cebfdeb6c98c0d47b13be` |
 | `firmware.elf` | SHA-256 `27be693ecba79bad4458909dd89028b9e7ac5da1f199554d4318cc207291c04a` |
 | `firmware.bin` | SHA-256 `38b0153def725e508cc478e3f98ac3183d605bd1da9bb5b9f9dc6c6cb7fbf979` |
 | `bootloader.bin` | SHA-256 `30d47ab1f344cfa69f6b2f718ffa72fc7baea6db047eaabefea162db29e6821c` |
@@ -43,7 +43,7 @@ Protocollo: `C3-04_protocollo.md`, versione 1.2. Le scelte di misura sono state 
 | `c3-02/results/reference_vectors.json` | SHA-256 `45de23c5e712379909bf4d979abca2403e27ebd3a998033da3f40a96179a4729` |
 | `c3-03/lib/kan_data_f0/kan_vectors.h` | SHA-256 `83a0375e5738290107083f6151b9a4945757c18928d33ef0b21e994a8acbb94d` |
 | `c3-03/lib/kan_data_f0/kan_vectors.cpp` | SHA-256 `869ad072888194081d4ebb3ef2fc76e2ffd1f2a36006d1addebb102574ec2ab6` |
-| Protocollo al congelamento | SHA-256 `c27a5b1b21769d387479aeae1fa5f9493f09b5f5adb289c04ede180cb6643a11` |
+| Protocollo al congelamento | SHA-256 `716af92b946849ce808d53f1558adb30e108a7474957bafeba695a0aa1ca229f` |
 
 _Fonte: `results/freeze_c3_timing_f0.json`._
 <!-- /tab:oggetti -->
