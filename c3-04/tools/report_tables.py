@@ -193,7 +193,6 @@ def tab_ambiente(sessions):
         ["Run (ruolo)"] + [run_cell(s) for s in sessions],
         ["Chip, revisione"] + [f"{cell(s, 'chip')}, rev {cell(s, 'chip_rev')}" if s.present else DASH
                                for s in sessions],
-        ["MAC"] + [cell(s, "mac") for s in sessions],
         ["CPU (MHz)"] + [cell(s, "cpu_mhz") for s in sessions],
         ["Flash (modo, MHz)"] + [f"{cell(s, 'flash_mode')}, {cell(s, 'flash_mhz')}" if s.present else DASH
                                  for s in sessions],
@@ -207,10 +206,15 @@ def tab_ambiente(sessions):
                  ", ".join(s.name("_memory.csv") for s in sessions))
 
 
-def tab_validita(sessions, eq, freeze_path, expected):
-    frozen_elf = ""
+def tab_validita(sessions, eq, freeze_path, expected, release_path):
+    frozen_elf, frozen_bins = "", {}
     if freeze_path.is_file():
-        frozen_elf = json.loads(freeze_path.read_text(encoding="utf-8"))["binaries"]["firmware.elf"]["sha256"]
+        binaries = json.loads(freeze_path.read_text(encoding="utf-8"))["binaries"]
+        frozen_elf = binaries["firmware.elf"]["sha256"]
+        frozen_bins = {k: v["sha256"] for k, v in binaries.items() if k.endswith(".bin")}
+    release = {}
+    if release_path.is_file():
+        release = json.loads(release_path.read_text(encoding="utf-8")).get("c3-04-timing-f0-r1", {})
 
     def c1(s):
         return "ok (log_to_csv)" if s.memory is not None else DASH
@@ -243,7 +247,11 @@ def tab_validita(sessions, eq, freeze_path, expected):
         elf = s.context.get("elf_sha256", "") if s.present else ""
         if not elf:
             return DASH
-        return "sì" if frozen_elf.startswith(elf) else "no"
+        text = "ELF: " + ("sì" if frozen_elf.startswith(elf) else "no")
+        if s.context.get("platform") == "supermini" and release:
+            same = all(frozen_bins.get(k) == v for k, v in release.items()) and len(release) == len(frozen_bins)
+            text += f"; {len(release)} binari della release: " + ("sì" if same else "no")
+        return text
 
     def c0(s):
         if not s.present:
@@ -257,7 +265,7 @@ def tab_validita(sessions, eq, freeze_path, expected):
         ["3. Equivalenza (`verify_trace.py`)"] + [c3e(s) for s in sessions],
         ["4. `same_output`"] + [c3(s) for s in sessions],
         ["5. Parametri approvati"] + [c5(s) for s in sessions],
-        ["6. Prefisso ELF = manifesto"] + [c6(s) for s in sessions],
+        ["6. ELF e binari = manifesto"] + [c6(s) for s in sessions],
     ]
     return table(["Criterio (protocollo §9)", *[s.label for s in sessions]], rows,
                  "file di sessione e manifesto; una sessione non valida non produce CSV")
@@ -286,17 +294,19 @@ def tab_equivalenza(sessions, eq, reference_trace_label):
 
 def tab_tempi_fisici(phys, expected):
     rows = []
-    for vid, status in expected + [("ALL_OK", "ok")]:
+    for vid, _ in expected + [("ALL_OK", "ok")]:
         r = phys.vector(vid)
         if r is None:
-            rows.append([f"`{vid}`", status] + [DASH] * 10)
+            rows.append([f"`{vid}`"] + [DASH] * 10)
             continue
-        rows.append([f"`{vid}`", r["status"], r["n"], num(r["t_us_min"]), num(r["t_us_p05"], 1),
-                     num(r["t_us_median"], 1), num(r["t_us_p95"], 1), num(r["t_us_max"]), num(r["t_us_iqr"], 1),
-                     num(r["t_us_cv_pct"], 2), num(r["cycles_median"]), num(r["cycles_per_us_median"], 2)])
-    text = table(["Vettore", "Stato", "n", "min", "p05", "mediana", "p95", "max", "IQR", "CV %",
+        spread = int(float(r["t_us_max"])) - int(float(r["t_us_min"]))
+        rows.append([f"`{vid}`", r["n"], num(r["t_us_min"]), num(r["t_us_median"], 1), num(r["t_us_p95"], 1),
+                     num(r["t_us_max"]), num(spread), num(r["t_us_iqr"], 1), num(r["t_us_cv_pct"], 3),
+                     num(r["cycles_median"]), num(r["cycles_per_us_median"], 3)])
+    text = table(["Vettore", "n", "min", "mediana", "p95", "max", "max − min", "IQR", "CV %",
                   "cicli (mediana)", "cicli/µs"], rows,
-                 f"{phys.name('_summary.csv')}; tempi in µs (`esp_timer`), cicli da `mpccr`")
+                 f"{phys.name('_summary.csv')}; tempi in µs (`esp_timer`), cicli da `mpccr`; tutti i vettori "
+                 f"nello stato `ok`")
     vec = [phys.vector(v) for v, _ in expected if phys.vector(v)]
     if vec:
         worst = max(vec, key=lambda r: float(r["t_us_median"]))
@@ -370,6 +380,48 @@ def tab_timer(sessions):
     ]
     return table(["", *[s.label for s in sessions]], rows,
                  "righe TIMER e TIMING END dei log originali; l'overhead non è sottratto dai campioni")
+
+
+def tab_costo_lut(cost_csv):
+    if not cost_csv.is_file():
+        return table(["Vettore", "Ingressi nel dominio"], [[DASH, DASH]], f"`{cost_csv.as_posix()}` (assente)")
+    with open(cost_csv, newline="", encoding="utf-8") as f:
+        rows = list(csv.DictReader(f))
+    out = []
+    for r in rows:
+        dom = " / ".join(r[f"inputs_in_domain_l{n}"] for n in range(1, 5))
+        evals = " + ".join(r[f"lut_evals_l{n}"] for n in range(1, 5)) + f" = {num(r['lut_evals'])}"
+        out.append([f"`{r['vector_id']}`", dom, evals, num(float(r["phys_t_us_median"]) / 1000, 3),
+                    num(float(r["phys_fit_us"]) / 1000, 3), num(r["phys_residual_us"]),
+                    num(float(r["sim_t_us_median"]) / 1000, 1), num(r["sim_residual_us"])])
+    return table(["Vettore", "Ingressi nel dominio, L1 / L2 / L3 / L4", "Valutazioni LUT, L1 + L2 + L3 + L4",
+                  "SuperMini, mediana (ms)", "SuperMini, retta (ms)", "Residuo (µs)", "Wokwi, mediana (ms, simulato)",
+                  "Residuo Wokwi (µs)"], out,
+                 f"`{cost_csv.as_posix()}` (`tools/lut_cost_model.py`); ingressi di L1 dal file di riferimento, "
+                 f"di L2–L4 dalla traccia (h1, h2, h3); dominio di ogni strato [−2,2; 2,2] in float32")
+
+
+def tab_costo_lut_fit(fit_json):
+    if not fit_json.is_file():
+        return table(["", "SuperMini (fisico)", "Wokwi (simulato)"], [[DASH, DASH, DASH]],
+                     f"`{fit_json.as_posix()}` (assente)")
+    f = json.loads(fit_json.read_text(encoding="utf-8"))
+    p, s, c = f["phys_us"], f["sim_us"], f.get("phys_cycles", {})
+    full = f["lut_evals_max"]
+    rows = [
+        ["Parte costante a (ms)", num(p["a"] / 1000, 3), num(s["a"] / 1000, 3), num(s["a"] / p["a"], 2)],
+        ["Costo per valutazione LUT b (µs)", num(p["b"], 3), num(s["b"], 3), num(s["b"] / p["b"], 2)],
+        ["Costo per valutazione LUT b (cicli)", num(c.get("b"), 0) if c else DASH, DASH, DASH],
+        ["R²", num(p["r2"], 4), num(s["r2"], 4), DASH],
+        ["Residuo massimo (µs)", num(p["max_abs_residual"]), num(s["max_abs_residual"]), DASH],
+        ["Errore leave-one-out, RMSE (µs)", num(p["loo_rmse"]), num(s["loo_rmse"]), DASH],
+        [f"Quota delle LUT a {num(full)} valutazioni", num(100 * p["lut_share_at_max_evals"], 1) + " %",
+         num(100 * s["lut_share_at_max_evals"], 1) + " %", DASH],
+    ]
+    text = table(["Retta t = a + b · N_LUT sulle mediane dei 14 vettori", "SuperMini (fisico)", "Wokwi (simulato)",
+                  "Wokwi / SuperMini"], rows, f"`{fit_json.as_posix()}` (`tools/lut_cost_model.py`)")
+    return text + (f"\n\nCorrelazione di Pearson fra i residui delle due sessioni: "
+                   f"{num(f['residual_correlation_phys_sim'], 3)}.")
 
 
 MEMORY_ROWS = [
@@ -484,6 +536,10 @@ def main():
     ap.add_argument("--phys", type=Path, default=Path("results/supermini-timing-f0"))
     ap.add_argument("--f0", type=Path, default=Path("results/supermini-f0"))
     ap.add_argument("--freeze", type=Path, default=Path("results/freeze_c3_timing_f0.json"))
+    ap.add_argument("--release", type=Path, default=Path("results/supermini-release.json"),
+                    help="SHA-256 of the release files written to the board (from the supervisor)")
+    ap.add_argument("--cost", type=Path, default=Path("results/lut_cost"),
+                    help="prefix of the outputs of lut_cost_model.py (_model.csv, _fit.json)")
     ap.add_argument("--reference", type=Path, default=DEFAULT_REFERENCE)
     ap.add_argument("--check", action="store_true", help="exit 1 if the report tables are not up to date")
     args = ap.parse_args()
@@ -499,11 +555,13 @@ def main():
     tables = {
         "oggetti": tab_oggetti(args.freeze),
         "ambiente": tab_ambiente(sessions),
-        "validita": tab_validita(sessions, eq, args.freeze, expected),
+        "validita": tab_validita(sessions, eq, args.freeze, expected, args.release),
         "equivalenza": tab_equivalenza(sessions, eq, "Wokwi"),
         "tempi_fisici": tab_tempi_fisici(phys, expected),
         "tempi_confronto": tab_tempi_confronto(sim, phys, expected),
         "timer": tab_timer(sessions),
+        "costo_lut": tab_costo_lut(args.cost.with_name(args.cost.name + "_model.csv")),
+        "costo_lut_fit": tab_costo_lut_fit(args.cost.with_name(args.cost.name + "_fit.json")),
         "memoria": tab_memoria(sim, phys),
         "ripartizione": tab_ripartizione(sim, phys),
         "f0": tab_f0(f0, phys, refs, ROOT / "c3-03" / "results" / "wokwi-f0.log"),

@@ -2,7 +2,7 @@
 
 Misura del tempo di inferenza della sola testa 64→24→16→8→2 e della memoria, sul firmware F0, in Wokwi e sulla ESP32-C3 SuperMini. Il protocollo è in [`C3-04_protocollo.md`](C3-04_protocollo.md): perimetro, timer, warm-up, ripetizioni, statistiche, memoria e criteri di validità.
 
-**Stato (13/12/2026):** protocollo v1.2. Le scelte di misura (interrupt inclusi, run 1 di riferimento, 10 + 100 giri) sono approvate dal relatore; la v1.2 recepisce le sue due richieste sugli script. Prova a secco in Wokwi valida (§3). Le prove sulla SuperMini sono a cura del relatore: in attesa dei log. Struttura del rapporto finale: [`C3-04_rapporto.md`](C3-04_rapporto.md).
+**Stato (14/12/2026):** protocollo v1.3. Prove sulla SuperMini eseguite dal relatore il 13/12/2026 e analisi riprodotta: entrambi i firmware 14/14 sul chip, 1.400/1.400 uscite identiche, mediana 29,97 ms (§3). Rapporto con tabelle, figure e analisi del costo delle LUT: [`C3-04_rapporto.md`](C3-04_rapporto.md).
 
 ## 1. Contenuto
 
@@ -17,6 +17,8 @@ Misura del tempo di inferenza della sola testa 64→24→16→8→2 e della memo
 | `tools/log_to_csv.py` | Nuovo | Log seriale → traccia JSONL, CSV dei campioni, CSV della memoria. Legge anche i log del firmware C3-03. Usa il run 1; controlla la completezza della sessione (protocollo §9) e, se non è valida, non scrive nulla |
 | `tools/summarize_timing.py` | Nuovo | CSV dei campioni → riepilogo per vettore e aggregato, per sessione; ricontrolla la completezza |
 | `tools/report_tables.py` | Nuovo | File di sessione → tabelle del rapporto, simulato e fisico in colonne separate; `--check` verifica che siano aggiornate |
+| `tools/lut_cost_model.py` | Nuovo | Valutazioni LUT per vettore e strato (ingressi nel dominio delle spline, in float32) e retta tempo–valutazioni, per la sessione fisica e per quella simulata |
+| `tools/make_figures.py` | Nuovo | Figure del rapporto e della tesi in `figures/` (PDF e PNG); richiede `matplotlib` |
 | `tests/test_tools.py` | Nuovo | Test degli strumenti sulla sessione Wokwi e su sue copie alterate (vettore mancante, campioni mancanti, run 1 incompleto, …) |
 | `tools/freeze_manifest.py` | Nuovo | SHA-256 di configurazione, sorgenti, ingressi, uscite attese, procedura e binari, con il commit |
 | `templates/*.csv` | Generati da `csv_schema.py` | Modelli con la sola intestazione |
@@ -88,6 +90,8 @@ Il firmware C3-03 esegue il run 1 all'avvio, 1,5 s dopo il reset. Se il monitor 
 
 ```sh
 python -m unittest discover -s tests -v
+python tools/lut_cost_model.py
+python tools/make_figures.py                     # richiede matplotlib
 python tools/report_tables.py --report C3-04_rapporto.md
 python tools/report_tables.py --report C3-04_rapporto.md --check
 ```
@@ -105,11 +109,13 @@ Tempi e memoria di Wokwi (simulati) e della SuperMini (fisici) stanno in righe s
 | Tempi della testa F0 | Wokwi (simulato) | Mediane da 112.646 µs (`V05_out_of_domain`) a 214.579 µs (`V08_uniform_domain`); scarto max − min ≤ 16 µs per vettore; contatore di cicli non valido in Wokwi (`cycles_valid=0`): solo µs. Tempi simulati, non del chip (protocollo, §5) |
 | Memoria del binario | build | RAM statica 29.656 B (9,1%); flash 739.958 B (56,5% di app0), di cui tabelle 479.040 B |
 | Memoria a runtime | Wokwi (simulato) | Stack netto di `forward()` 280 B; picco di heap del firmware 25.540 B (framework e task inclusi) |
-| Prova F0, release `c3-03-f0` | SuperMini (fisico) | — |
-| Tempi della testa F0 | SuperMini (fisico) | — |
-| Memoria a runtime | SuperMini (fisico) | — |
+| Prova F0, release `c3-03-f0` | SuperMini (fisico) | PASS 14/14, errore normalizzato massimo 2,1·10⁻⁷; traccia identica a quella del firmware di misura e a quella di Wokwi |
+| Equivalenza e determinismo del binario di misura | SuperMini (fisico) | PASS 14/14; `same_output` 100/100 su ogni vettore; traccia identica a quella di Wokwi |
+| Tempi della testa F0 | SuperMini (fisico) | Mediane da 15,01 ms (`V05_out_of_domain`) a 30,98 ms (`V08_uniform_domain`); mediana complessiva 29,97 ms, massimo 30,99 ms; max − min ≤ 10 µs per vettore; 159,987 cicli/µs |
+| Costo delle LUT | SuperMini (fisico) | t ≈ 11,03 ms + 9,40 µs per valutazione LUT (R² 0,976); V05 ne esegue 448 su 2.064 (tutti gli ingressi del primo strato fuori dominio) e impiega metà del tempo |
+| Memoria a runtime | SuperMini (fisico) | Stack netto di `forward()` 276 B; picco di heap del firmware 25.504 B; differenze da Wokwi ≤ 36 B |
 
-Sessione Wokwi: `results/wokwi-timing-f0.log`, run 1, raccolta con il protocollo v1.1 e valida secondo i criteri del §9 della v1.2; i CSV sono rigenerati con gli strumenti v1.2 (tag `c3-04-timing-f0-r2`). File derivati: `_trace.jsonl`, `_timing_raw.csv`, `_memory.csv`, `_summary.csv`. Tentativo precedente, dichiarato e non usato: `results/wokwi-timing-f0_attempt1_incomplete.log`, copiato durante la fase di misura, prima di `DONE`.
+Sessioni fisiche: `results/supermini-timing-f0.log` e `results/supermini-f0.log`, run 1, acquisite dal relatore con la release `c3-04-timing-f0-r1` e `c3-03-f0` (SHA-256 dei binari in `results/supermini-release.json`). Nel log C3-04 il MAC è sostituito con `REDACTED`. Sessione Wokwi: `results/wokwi-timing-f0.log`, run 1, raccolta con il protocollo v1.1. Tutti i CSV sono generati con gli strumenti v1.3 (tag `c3-04-timing-f0-r3`). File derivati: `_trace.jsonl`, `_timing_raw.csv`, `_memory.csv`, `_summary.csv`. Tentativo precedente, dichiarato e non usato: `results/wokwi-timing-f0_attempt1_incomplete.log`, copiato durante la fase di misura, prima di `DONE`.
 
 ## 4. Codice riutilizzato e contributo personale
 
@@ -118,4 +124,4 @@ Sessione Wokwi: `results/wokwi-timing-f0.log`, run 1, raccolta con il protocollo
 | Piattaforma, pacchetti, flag, `diagram.json`, `verify_trace.py` | Pacchetto C3-03 del relatore |
 | Motore e dati F0 | C3-03, approvato, invariato |
 | Impostazione della misura | Ripresa e ampliata dal firmware di [lut-kan-ids](https://github.com/KuznetsovKarazin/lut-kan-ids) `b0660d0` (`micros()` attorno all'inferenza; protocollo, §3.7) |
-| Protocollo, firmware di misura, script, test, modelli CSV e generatore delle tabelle | Sviluppati in questo repository con l'assistenza di un modello di IA (Claude), eseguiti, verificati e documentati dall'autore |
+| Protocollo, firmware di misura, script, test, modelli CSV, modello del costo delle LUT, figure e generatore delle tabelle | Sviluppati in questo repository con l'assistenza di un modello di IA (Claude), eseguiti, verificati e documentati dall'autore |

@@ -234,6 +234,22 @@ class SummarizeTest(Base):
         self.assertNoSummary(self.summarize(rows), "same_output")
 
 
+class LutCostModelTest(Base):
+    """Domain counts of the cost model, on the committed sessions (physical and simulated)."""
+
+    def test_v05_and_fit(self):
+        r = run("lut_cost_model.py", "--out", self.tmp / "model.csv", "--fit-out", self.tmp / "fit.json")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        with open(self.tmp / "model.csv", newline="", encoding="utf-8") as f:
+            rows = {x["vector_id"]: x for x in csv.DictReader(f)}
+        v05 = rows["V05_out_of_domain"]
+        self.assertEqual((v05["inputs_in_domain_l1"], v05["lut_evals_l2"], v05["lut_evals"]), ("0", "304", "448"))
+        self.assertEqual(rows["V00_zeros"]["lut_evals"], "2064")
+        self.assertEqual(rows["V01_knots"]["edges_w0"], "1536")
+        fit = json.loads((self.tmp / "fit.json").read_text(encoding="utf-8"))
+        self.assertGreater(fit["phys_us"]["r2"], 0.95)
+
+
 class ReportTablesTest(Base):
     def setUp(self):
         super().setUp()
@@ -251,6 +267,7 @@ class ReportTablesTest(Base):
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         text = (self.tmp / "report.md").read_text(encoding="utf-8")
         self.assertIn("| 3. Equivalenza (`verify_trace.py`) | PASS 14/14 | — |", text)
+        self.assertNotIn("| MAC |", text)  # the board MAC is not published
         self.assertEqual(self.tables("--check").returncode, 0)
 
     def test_check_detects_stale_tables(self):

@@ -1,6 +1,6 @@
 # C3-04 · Protocollo di misura: tempi e memoria della testa KAN/LUT
 
-Versione 1.2 · 13/12/2026 · Autore: Alfredo Febbrari · Revisore: Oleksandr Kuznetsov · **Scelte di misura approvate dal relatore:** interrupt abilitati e inclusi nella misura, run 1 come riferimento, 10 giri di warm-up e 100 misurati.
+Versione 1.3 · 14/12/2026 · Autore: Alfredo Febbrari · Revisore: Oleksandr Kuznetsov · **Scelte di misura approvate dal relatore:** interrupt abilitati e inclusi nella misura, run 1 come riferimento, 10 giri di warm-up e 100 misurati.
 
 Il protocollo viene fissato prima di raccogliere i dati. Grandezze, parametri, statistiche e criteri di validità non si modificano dopo aver visto gli esiti. Un'eventuale modifica produce una nuova versione, con data e motivo.
 
@@ -103,7 +103,7 @@ Le figure di heap e stack si leggono nel run 1, prima dei task di misura dello s
 
 - **Lo stesso binario** gira in Wokwi e sulla SuperMini. Il binario di misura è pubblicato in una release, con gli SHA-256 (§6).
 - **Wokwi** (`measurement_kind = simulated`): i tempi sono tempi simulati, e il modello di temporizzazione (cache, flash, latenza delle istruzioni) non è quello del chip. In Wokwi la misura serve a provare procedura e strumenti: non se ne traggono conclusioni sulle prestazioni.
-- **SuperMini** (`measurement_kind = physical`): solo il log reale raccolto dal relatore. La scheda è identificata nel log da revisione del chip e MAC.
+- **SuperMini** (`measurement_kind = physical`): solo il log reale raccolto dal relatore. La scheda è identificata nel log da revisione del chip e MAC. Il MAC non si pubblica: il log nel repository è una copia in cui il solo valore del MAC è sostituito con `REDACTED`, e il rapporto non lo riporta; gli originali integrali restano al relatore.
 - **Mai insieme:** i dati simulati e quelli fisici non compaiono mai nella stessa riga di riepilogo. Il riepilogo raggruppa per sessione: piattaforma, tipo di misura, firmware, SHA-256 dell'ELF, modello, log e run.
 - **Confronto nel rapporto:** i tempi simulati compaiono accanto a quelli fisici, in colonne separate, solo per caratterizzare il simulatore (rapporto fra i tempi e ordinamento dei vettori per costo). Non si usano per stimare né per correggere i tempi del chip.
 - **Il test hardware si considera eseguito solo quando esiste il log reale.**
@@ -141,6 +141,8 @@ Le figure di heap e stack si leggono nel run 1, prima dei task di misura dello s
    - `tools/log_to_csv.py`, con la piattaforma dichiarata, il log di build e il manifesto (obbligatorio per i log C3-04), sul run 1;
    - `verify_trace.py` sulla traccia estratta;
    - `tools/summarize_timing.py` sui CSV grezzi;
+   - `tools/lut_cost_model.py`, che conta le valutazioni LUT per vettore e strato e adatta la retta tempo–valutazioni (analisi, non criterio di validità);
+   - `tools/make_figures.py`, che disegna le figure del rapporto e della tesi (richiede `matplotlib`);
    - `tools/report_tables.py`, che scrive le tabelle del rapporto (`C3-04_rapporto.md`) dai file di sessione.
 
 I comandi completi sono in `c3-04/README.md`.
@@ -155,7 +157,7 @@ I comandi completi sono in `c3-04/README.md`.
 - **CSV.** I modelli, con la sola intestazione, sono in `c3-04/templates/`; le colonne sono definite in `tools/csv_schema.py`.
   - `timing_raw.csv`: un campione per riga, con il contesto completo (piattaforma, tipo di misura, log, run con ruolo e motivo, firmware, ELF, chip, clock, framework, parametri del protocollo);
   - `memory.csv`: una figura per riga, con unità, fonte e nota. Le grandezze del binario (log di build, `sizeof`, costanti del firmware) hanno `measurement_kind = static`: valgono su ogni piattaforma. Quelle misurate a runtime hanno il tipo della sessione (`simulated` o `physical`);
-  - `timing_summary.csv`: una riga per vettore e le righe aggregate, per sessione. La colonna `checks` riporta i problemi di validità: in un riepilogo scritto vale sempre `ok`. La colonna `notes` riporta i limiti dichiarati: `cycles_invalid` (solo µs), `additional_run` (run diverso dal riferimento).
+  - `timing_summary.csv`: una riga per vettore e le righe aggregate, per sessione. Tempi con un decimale; deviazione standard con due; CV e cicli/µs con tre. La colonna `checks` riporta i problemi di validità: in un riepilogo scritto vale sempre `ok`. La colonna `notes` riporta i limiti dichiarati: `cycles_invalid` (solo µs), `additional_run` (run diverso dal riferimento).
 - **Rapporto.** Le tabelle di `C3-04_rapporto.md` stanno fra marcatori `<!-- tab:… -->` e sono generate da `tools/report_tables.py`; `--check` verifica che corrispondano ai file di sessione.
 
 ## 9. Criteri di validità di una sessione
@@ -200,3 +202,4 @@ Una sessione non valida si riporta come tale, con il motivo. Non si ripete in mo
 | 1 | 8/12/2026 | Prima stesura | — |
 | 1.1 | 9/12/2026 | §3.3: flash QIO, non DIO. §6 e §9: confronto sul prefisso di 16 caratteri dello SHA-256 dell'ELF; `log_to_csv.py` adeguato, e ora indica dove si interrompe un log incompleto. §7: nessuna stampa durante la fase di misura. | Prova a secco in Wokwi: il firmware stampa 16 caratteri dello SHA-256 e `flash_mode=qio`; la v1 riportava DIO, il modo scritto nell'intestazione dell'immagine. Firmware, parametri e statistiche invariati; il criterio 5 cambia solo nel modo di confrontare lo SHA-256. Nessun tempo era stato raccolto: il log del primo run in Wokwi si interrompe dopo `TIMING BEGIN` ed è conservato come tentativo incompleto. |
 | 1.2 | 13/12/2026 | §3.6: nessuna sostituzione automatica del run 1; un run successivo solo con `--run N` e `--reason`, registrati nei CSV. §9: criteri di completezza espliciti, controllati da `log_to_csv.py` e `summarize_timing.py`; una sessione incompleta è dichiarata non valida e non produce file; `--freeze` obbligatorio per i log C3-04, con il controllo del file di riferimento congelato. §8: `run_role` e `run_reason`; `measurement_kind = static` per le grandezze del binario; `checks` separato da `notes`; riepilogo per sessione (log compreso). §5: confronto con la simulazione solo come caratterizzazione del simulatore. §7: test degli strumenti e generatore delle tabelle del rapporto. | Richieste del relatore sulla verifica degli script: (1) con il run 1 incompleto `log_to_csv.py` sceglieva da solo il primo run completo; (2) togliendo una riga SAMPLES produceva un CSV con 13 vettori e 1.300 campioni. Inoltre: il messaggio "rows with checks to review" mescolava validità e limiti dichiarati, e le grandezze del binario risultavano `simulated`. Firmware, parametri e statistiche invariati; scelte di misura approvate dal relatore. I CSV della sessione Wokwi sono rigenerati dallo stesso log. |
+| 1.3 | 14/12/2026 | §8: decimali del riepilogo (CV e cicli/µs con tre, deviazione standard con due). §5: MAC non pubblicato. §7: analisi del costo delle LUT (`lut_cost_model.py`) e figure (`make_figures.py`); il rapporto verifica anche i binari della release rispetto al manifesto. | Analisi dei log fisici: il riepilogo arrotondava CV e cicli/µs a un decimale (160,0 invece di 159,987), come segnalato dal relatore; il relatore ha chiesto di non pubblicare il MAC della scheda e di approfondire il comportamento di V05. Misura, firmware, parametri, statistiche e criteri di validità invariati. |

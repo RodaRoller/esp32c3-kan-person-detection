@@ -38,8 +38,11 @@ def stats(values):
     }
 
 
-def fmt(value):
-    return f"{value:.1f}" if isinstance(value, float) else value
+DECIMALS = {"t_us_stdev": 2, "t_us_cv_pct": 3, "cycles_per_us_median": 3}  # others: 1 decimal
+
+
+def fmt(key, value):
+    return f"{value:.{DECIMALS.get(key, 1)}f}" if isinstance(value, float) else value
 
 
 def check_session(rows, expected):
@@ -173,7 +176,7 @@ def main():
     with open(args.out, "w", newline="", encoding="utf-8") as f:
         writer = csv.DictWriter(f, fieldnames=TIMING_SUMMARY, lineterminator="\n")
         writer.writeheader()
-        writer.writerows({k: fmt(v) for k, v in r.items()} for r in summary)
+        writer.writerows({k: fmt(k, v) for k, v in r.items()} for r in summary)
     noted = sum(1 for r in summary if r["notes"])
     print(f"\n{len(summary)} rows, {len(groups)} session(s) -> {args.out}; all validity checks ok"
           + (f"; notes on {noted} rows" if noted else ""))
