@@ -1,6 +1,6 @@
 {
   "git": {
-    "commit": "4d0f9044af412b61bb6cebfdeb6c98c0d47b13be",
+    "commit": "0fba61622e56d94e05c892d49dd71ad9187e0af6",
     "modified_or_untracked": []
   },
   "binaries": {
@@ -114,8 +114,8 @@
   },
   "procedure": {
     "c3-04/C3-04_protocollo.md": {
-      "sha256": "716af92b946849ce808d53f1558adb30e108a7474957bafeba695a0aa1ca229f",
-      "bytes": 19553
+      "sha256": "1d0fc397b40a0ba70489b2e9a0722f0aadb236e76e590f7768fdb822dbed243d",
+      "bytes": 20688
     },
     "c3-04/tools/csv_schema.py": {
       "sha256": "401dfa74ee9a27f3b670fee67f8db4e7d73bd2a0f2d550d7b61043a097a7b33e",
@@ -126,20 +126,28 @@
       "bytes": 25541
     },
     "c3-04/tools/summarize_timing.py": {
-      "sha256": "8cb3ab8f66b34fde05aa4e0c7265f577d445ccb9aba501373d90586e7db8d39b",
-      "bytes": 9280
+      "sha256": "69428228f773efb33ad0dfb8703376281bbde562f1f372df779299006d0bd552",
+      "bytes": 9406
     },
     "c3-04/tools/report_tables.py": {
-      "sha256": "867d3721b7485e751d5e1e2063595ef2236c20e161a71c39d3d0e47b9e31809f",
-      "bytes": 25186
+      "sha256": "ecfc1d7b77269ae6fee485af1e486872e14ed50c48e21599412bad8d806e0986",
+      "bytes": 29122
+    },
+    "c3-04/tools/lut_cost_model.py": {
+      "sha256": "8e291529760eecf6223c02ba360e914ca924f94b2b4349f8ae01757db7b1c91b",
+      "bytes": 9850
+    },
+    "c3-04/tools/make_figures.py": {
+      "sha256": "94c18b5dd089a217d39a334601d5b6555127044cf6fd9e026c3038f7d2143278",
+      "bytes": 12116
     },
     "c3-04/tools/freeze_manifest.py": {
-      "sha256": "456cf622b1ba8720662a0eea0837d8fff571cafae73606e3b010ab17f8f72af0",
-      "bytes": 4373
+      "sha256": "38213d3c4fc86c568b393353c17b42f1cac09061304a79541cbd089a74b1c52c",
+      "bytes": 4455
     },
     "c3-04/tests/test_tools.py": {
-      "sha256": "63f9b12deea3a3af5747a3e62737c260cee919af248797e0182ccc3aa3bc5536",
-      "bytes": 11902
+      "sha256": "ca2b268179c0c7a1f510c437078bc369c2eebdb3f16b7d7c56552d20fbd8e57d",
+      "bytes": 12868
     },
     "c3-03/verify_trace.py": {
       "sha256": "4c455a3837f4aad32e0dd5c90126c694866e54033c6677d86a0e9eefcb73a12b",
