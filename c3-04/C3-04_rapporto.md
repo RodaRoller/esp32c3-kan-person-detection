@@ -1,6 +1,6 @@
 # C3-04 · Rapporto: tempi e memoria della testa KAN/LUT F0 su ESP32-C3
 
-Bozza · 14/12/2026 · Autore: Alfredo Febbrari · Relatore: Oleksandr Kuznetsov
+Revisione finale · 16/12/2026 · Autore: Alfredo Febbrari · Relatore: Oleksandr Kuznetsov
 
 **Stato.** Misure fisiche eseguite dal relatore sulla ESP32-C3 SuperMini il 13/12/2026; analisi riprodotta in modo indipendente con gli strumenti del repository. Le tabelle comprese fra i marcatori `<!-- tab:… -->` sono generate da `tools/report_tables.py` a partire dai file di sessione e non si modificano a mano; le figure sono generate da `tools/make_figures.py` (§12).
 
@@ -8,7 +8,7 @@ Bozza · 14/12/2026 · Autore: Alfredo Febbrari · Relatore: Oleksandr Kuznetsov
 
 Sulla ESP32-C3 SuperMini, a 160 MHz, la testa KAN/LUT F0 (64→24→16→8→2) supera la verifica numerica con entrambi i firmware: 14/14 vettori entro la tolleranza di 2·10⁻⁶, con errore normalizzato massimo 2,09·10⁻⁷, e uscite identiche alla traccia in tutte le 1.400 misure. Una chiamata a `head::forward()` richiede da 15,0 a 31,0 ms secondo l'ingresso (mediana complessiva 29,97 ms, caso peggiore 30,99 ms). Lo stesso ingresso, ripetuto 100 volte con gli interrupt attivi, varia al massimo di 10 µs: la variabilità è fra ingressi, non fra ripetizioni.
 
-Il tempo segue il numero di valutazioni LUT, cioè quanti ingressi cadono nel dominio delle spline: t ≈ 11,0 ms + 9,40 µs per valutazione (R² 0,976). `V05_out_of_domain`, con tutti gli ingressi fuori dominio nel primo strato, ne esegue 448 invece di 2.064 e impiega circa la metà del tempo (§7.4).
+Il tempo segue il numero di valutazioni LUT, cioè quanti ingressi cadono nel dominio delle spline: t ≈ 11,0 ms + 9,40 µs per valutazione (R² 0,976). `V05_out_of_domain`, con tutti gli ingressi fuori dominio nel primo strato, ne esegue 448 invece di 2.064 e impiega circa la metà del tempo (§7.4). La pendenza dipende soprattutto da V05: senza di esso vale 8,49 µs (R² 0,846). La retta è quindi una descrizione, e le LUT valgono fra il 58% e il 64% del tempo a pieno carico.
 
 Il motore usa 464 B di buffer statici e 276 B di stack, senza allocazioni dinamiche; le tabelle occupano 479.040 B di flash. Wokwi riproduce i calcoli bit per bit, ma non i tempi (6,8–7,5 volte quelli fisici).
 
@@ -260,15 +260,33 @@ _Fonte: `results/lut_cost_model.csv` (`tools/lut_cost_model.py`); ingressi di L1
 | Residuo massimo (µs) | 1.466 | 10.268 | — |
 | Errore leave-one-out, RMSE (µs) | 811 | 7.250 | — |
 | Quota delle LUT a 2.064 valutazioni | 63,8 % | 57,9 % | — |
+| Senza `V05` (13 vettori): costo b (µs) | 8,485 | 50,462 | 5,95 |
+| Senza `V05`: R² | 0,8455 | 0,7150 | — |
+| Senza `V05`: quota delle LUT a 2.064 valutazioni | 57,7 % | 49,7 % | — |
+| Senza `V05`: `V05` estrapolato / misurato (ms) | 16,66 / 15,009 | 127,9 / 112,6 | — |
+| Costo b togliendo uno qualsiasi degli altri vettori (µs) | 9,357–9,529 | 58,546–59,817 | — |
 
 _Fonte: `results/lut_cost_fit.json` (`tools/lut_cost_model.py`)._
 
-Correlazione di Pearson fra i residui delle due sessioni: 0,982.
+Residui delle due sessioni: correlazione di Pearson 0,982; stesso segno in 14 vettori su 14.
 <!-- /tab:costo_lut_fit -->
 
 ![Figura 2](figures/fig2_costo_lut.png)
 
-Ogni valutazione LUT costa circa 9,40 µs, circa 1.505 cicli; la parte che non dipende dal dominio vale circa 11,0 ms. Questa parte comprende i 2.064 aggiornamenti y_j (tre moltiplicazioni e due addizioni in float software, tre coefficienti letti da flash), più SiLU e posizione nella griglia per i 112 ingressi dei quattro strati. Con N = 2.064 le LUT pesano il 64% del tempo. `V05` ne esegue il 22%, quindi il tempo atteso è 0,36 + 0,64 × 0,22 ≈ 0,50 del caso pieno: **la metà del tempo è la conseguenza diretta del dominio delle spline**. La retta prevede 15,24 ms; la misura è 15,01 ms.
+Sui 14 vettori ogni valutazione LUT costa circa 9,40 µs, circa 1.505 cicli; la parte che non dipende dal dominio vale circa 11,0 ms. Questa parte comprende i 2.064 aggiornamenti y_j (tre moltiplicazioni e due addizioni in float software, tre coefficienti letti da flash), più SiLU e posizione nella griglia per i 112 ingressi dei quattro strati. Con N = 2.064 le LUT pesano il 64% del tempo. `V05` ne esegue il 22%, quindi il tempo atteso è 0,36 + 0,64 × 0,22 ≈ 0,50 del caso pieno. La misura è 0,495 della media dei nove vettori con tutti gli ingressi nel dominio (15,01 ms contro 30,31 ms): **la metà del tempo è la conseguenza diretta del dominio delle spline**.
+
+**Sensibilità della retta a V05.** V05 è l'unico vettore lontano da N = 2.064: gli altri 13 stanno fra 1.536 e 2.064 valutazioni, un intervallo in cui gli scarti dovuti agli operandi (fino a 1,5 ms) pesano quanto l'effetto delle LUT. Per questo è il punto che determina di più la pendenza:
+- togliendo uno qualsiasi degli altri vettori, il costo per valutazione resta fra 9,36 e 9,53 µs;
+- togliendo V05 scende a 8,49 µs, con R² = 0,846 sui 13 vettori restanti;
+- la retta senza V05 estrapola per V05 16,66 ms, contro 15,01 misurati: V05 è l'11% più veloce di quanto preveda la retta dei soli altri vettori.
+
+Ne seguono due precisazioni. La quota delle LUT a pieno carico è fra il 58% (senza V05) e il 64% (con V05): l'ordine di grandezza è solido, la cifra esatta no. Con il 58% il tempo atteso per V05 sarebbe il 55% del caso pieno, contro il 49,5% misurato. Inoltre la previsione di 15,24 ms della retta completa non è indipendente, perché V05 contribuisce a determinarla.
+
+Che V05 sia più veloce dell'estrapolazione ha due spiegazioni possibili, che questi dati non separano:
+- la relazione non è del tutto lineare: per esempio, meno letture delle tabelle lasciano la cache al resto del calcolo;
+- le operazioni float costano diversamente con gli operandi di V05 (valori grandi, fuori dalla griglia).
+
+Per distinguerle servirebbe una serie di vettori con un numero crescente di ingressi fuori dominio, che misuri la curva direttamente.
 
 **Lo scarto dalla retta non è rumore.** Nove vettori hanno tutti gli ingressi nel dominio (N = 2.064), eppure i loro tempi vanno da 28,97 a 30,98 ms, mentre ripetendo lo stesso ingresso il tempo cambia al massimo di 10 µs. La differenza è quindi deterministica e dipende dai valori degli operandi.
 
@@ -276,7 +294,7 @@ L'ESP32-C3 non ha unità in virgola mobile: ogni operazione float è una routine
 - `V00_zeros`, 1,47 ms sotto la retta: tutti gli ingressi valgono 0, quindi SiLU(0) = 0 annulla il termine base su 1.536 archi;
 - `V01_knots` e `V02_knots_shifted`, circa 0,94 ms sotto: gli ingressi cadono sui nodi, quindi il peso di interpolazione è w = 0 su tutti i 1.536 archi del primo strato.
 
-Wokwi, che esegue le stesse istruzioni con un modello temporale diverso, mostra gli stessi scarti: la correlazione fra i residui delle due rette è 0,982. Lo scarto viene dunque dal percorso di istruzioni eseguito, non dal sistema di memoria né dal rumore. Che la causa siano le scorciatoie delle routine float per lo zero è un'ipotesi coerente con questi casi, non verificata istruzione per istruzione.
+Wokwi esegue le stesse istruzioni con un modello temporale diverso. I suoi scarti hanno lo stesso segno di quelli fisici in tutti i 14 vettori e sono fortemente correlati (r = 0,982), anche se l'ordinamento non coincide del tutto: V04 ha il secondo scarto più grande sul chip e il sesto in Wokwi, V11 il settimo sul chip e il terzo in Wokwi. Gli estremi invece coincidono: V08 in alto, V00, V01 e V02 in basso. Lo scarto viene dunque in larga parte dal percorso di istruzioni eseguito, non dal rumore. Che la causa siano le scorciatoie delle routine float per lo zero è un'ipotesi coerente con questi casi, non verificata istruzione per istruzione.
 
 ![Figura 4](figures/fig4_residui.png)
 
@@ -284,7 +302,7 @@ Wokwi, che esegue le stesse istruzioni con un modello temporale diverso, mostra 
 
 **Che cosa ne segue per il progetto embedded.**
 - La latenza dipende dai dati. Il tempo di riferimento è il caso con tutti gli ingressi nel dominio: circa 31 ms per F0, con circa 2 ms di variazione dovuta agli operandi. Il caso opposto, nessun ingresso nel dominio in nessuno strato, varrebbe circa 11 ms secondo la retta: è un'estrapolazione, non una misura.
-- Le valutazioni LUT sono il primo bersaglio di ottimizzazione (64% del tempo). Candidati non ancora provati: `ymin` e `scale` già convertiti in float (meno lavoro, più flash), tabelle riordinate per località in memoria, aritmetica in virgola fissa.
+- Le valutazioni LUT sono il primo bersaglio di ottimizzazione (fra il 58% e il 64% del tempo). Candidati non ancora provati: `ymin` e `scale` già convertiti in float (meno lavoro, più flash), tabelle riordinate per località in memoria, aritmetica in virgola fissa.
 - Per il modello addestrato il tempo dipenderà da quanti ingressi reali cadono nel dominio: i vettori F0 non lo dicono. Fuori dominio cambia anche la funzione calcolata (resta solo il ramo SiLU): la frazione di ingressi fuori dominio riguarda sia i tempi sia la qualità del modello, e va misurata su dati reali.
 
 ## 8. Memoria
@@ -359,7 +377,7 @@ Il firmware approvato in C3-03 supera la prova F0 sul chip reale al primo tentat
 - Risoluzione di `esp_timer` di 1 µs. Il contatore di cicli è abilitato dal firmware e la sua validità si verifica a ogni run; in Wokwi non è valido.
 - Wokwi non riproduce la temporizzazione del chip.
 - I tempi F0 non valgono per M-hist; la pipeline completa non è misurata.
-- Il modello del §7.4 è descrittivo: 14 vettori costruiti, non un campione di ingressi reali. Attribuire i residui alle routine float e il peso delle LUT agli accessi in flash sono ipotesi coerenti con i dati, non misure dirette.
+- Il modello del §7.4 è descrittivo: 14 vettori costruiti, non un campione di ingressi reali. La pendenza dipende soprattutto da V05, l'unico vettore lontano da N = 2.064 (8,49 µs senza di esso, R² 0,846). Attribuire i residui alle routine float e il peso delle LUT agli accessi in flash sono ipotesi coerenti con i dati, non misure dirette.
 - Lo stack di `forward()` è misurato in un task dedicato, non nel task del firmware applicativo.
 - La stima del picco di RAM dati esclude il codice in IRAM e i dati della ROM.
 - Il log identifica il binario con 64 bit dello SHA-256 dell'ELF. Il log C3-04 pubblicato è una copia con il MAC sostituito; gli originali integrali sono conservati dal relatore.
@@ -376,7 +394,7 @@ Il firmware approvato in C3-03 supera la prova F0 sul chip reale al primo tentat
 | Esecuzione sulla SuperMini e prima verifica dei risultati | Relatore |
 | Riproduzione dell'analisi, confronto con la simulazione, analisi di V05 | Autore, con l'assistenza di un modello di IA (Claude) per la stesura |
 
-Verifiche personali: prova a secco in Wokwi, revisione del codice, test degli strumenti e riproduzione dei file del relatore. Correzioni nate dalle verifiche: v1.1 (SHA-256 dell'ELF e modo della flash), v1.2 (run di riferimento e completezza delle sessioni, su richiesta del relatore), v1.3 (decimali dei riepiloghi, MAC non pubblicato, analisi del costo delle LUT).
+Verifiche personali: prova a secco in Wokwi, revisione del codice, test degli strumenti e riproduzione dei file del relatore. Correzioni nate dalle verifiche: v1.1 (SHA-256 dell'ELF e modo della flash), v1.2 (run di riferimento e completezza delle sessioni, su richiesta del relatore), v1.3 (decimali dei riepiloghi, MAC non pubblicato, analisi del costo delle LUT), v1.4 (sensibilità della retta a V05 e didascalia della figura 4, su suggerimento del relatore).
 
 ## 12. Riproducibilità
 
@@ -404,7 +422,7 @@ File in `figures/`, in PDF (vettoriale) e PNG.
 | File | Didascalia proposta |
 |---|---|
 | `fig1_latenza_vettori` | Tempo di una chiamata a `head::forward()` sulla ESP32-C3 SuperMini a 160 MHz, mediana di 100 misure per vettore. Per ogni vettore max − min ≤ 10 µs. |
-| `fig2_costo_lut` | Mediana del tempo in funzione del numero di valutazioni LUT per inferenza, con la retta dei minimi quadrati sui 14 vettori. |
+| `fig2_costo_lut` | Mediana del tempo in funzione del numero di valutazioni LUT per inferenza, con la retta dei minimi quadrati sui 14 vettori. La pendenza dipende soprattutto da V05: senza di esso vale 8,49 µs invece di 9,40 (§7.4). |
 | `fig3_simulato_fisico` | Mediane simulate (Wokwi) e fisiche (SuperMini) per vettore. Il rapporto caratterizza il simulatore, non il chip. |
-| `fig4_residui` | Scarti dalla retta del costo LUT: gli scarti fisici e quelli simulati coincidono nel segno e nell'ordine. |
+| `fig4_residui` | Scarti dalla retta del costo LUT, SuperMini contro Wokwi: in tutti i 14 vettori hanno lo stesso segno e sono fortemente correlati (r = 0,982); l'ordinamento presenta alcune differenze. |
 | `fig5_memoria` | Ripartizione di flash e RAM dati fra motore, banco di prova e resto del firmware. |

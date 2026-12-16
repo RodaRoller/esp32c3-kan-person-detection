@@ -178,7 +178,7 @@ def fig_residuals(cost, fit, out):
     ax.set_ylabel("Residuo Wokwi (ms, simulato)")
     ax.xaxis.set_major_formatter(axis_it(1))
     ax.yaxis.set_major_formatter(axis_it())
-    ax.set_title("A parità di valutazioni LUT, lo scarto dalla retta si ripete nelle due piattaforme",
+    ax.set_title("Scarti dalla retta: stesso segno nelle due piattaforme, ordinamento non identico",
                  loc="left", color=INK2)
     clean(ax, "both")
     save(fig, out, "fig4_residui")

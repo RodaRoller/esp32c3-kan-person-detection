@@ -2,7 +2,7 @@
 
 Misura del tempo di inferenza della sola testa 64→24→16→8→2 e della memoria, sul firmware F0, in Wokwi e sulla ESP32-C3 SuperMini. Il protocollo è in [`C3-04_protocollo.md`](C3-04_protocollo.md): perimetro, timer, warm-up, ripetizioni, statistiche, memoria e criteri di validità.
 
-**Stato (14/12/2026):** protocollo v1.3. Prove sulla SuperMini eseguite dal relatore il 13/12/2026 e analisi riprodotta: entrambi i firmware 14/14 sul chip, 1.400/1.400 uscite identiche, mediana 29,97 ms (§3). Rapporto con tabelle, figure e analisi del costo delle LUT: [`C3-04_rapporto.md`](C3-04_rapporto.md).
+**Stato (16/12/2026):** revisione finale, tag `c3-04` (protocollo v1.4). Prove sulla SuperMini eseguite dal relatore il 13/12/2026 e analisi riprodotta: entrambi i firmware 14/14 sul chip, 1.400/1.400 uscite identiche, mediana 29,97 ms (§3). Rapporto con tabelle, figure e analisi del costo delle LUT, compresa la sua sensibilità a V05: [`C3-04_rapporto.md`](C3-04_rapporto.md).
 
 ## 1. Contenuto
 
@@ -112,10 +112,10 @@ Tempi e memoria di Wokwi (simulati) e della SuperMini (fisici) stanno in righe s
 | Prova F0, release `c3-03-f0` | SuperMini (fisico) | PASS 14/14, errore normalizzato massimo 2,1·10⁻⁷; traccia identica a quella del firmware di misura e a quella di Wokwi |
 | Equivalenza e determinismo del binario di misura | SuperMini (fisico) | PASS 14/14; `same_output` 100/100 su ogni vettore; traccia identica a quella di Wokwi |
 | Tempi della testa F0 | SuperMini (fisico) | Mediane da 15,01 ms (`V05_out_of_domain`) a 30,98 ms (`V08_uniform_domain`); mediana complessiva 29,97 ms, massimo 30,99 ms; max − min ≤ 10 µs per vettore; 159,987 cicli/µs |
-| Costo delle LUT | SuperMini (fisico) | t ≈ 11,03 ms + 9,40 µs per valutazione LUT (R² 0,976); V05 ne esegue 448 su 2.064 (tutti gli ingressi del primo strato fuori dominio) e impiega metà del tempo |
+| Costo delle LUT | SuperMini (fisico) | t ≈ 11,03 ms + 9,40 µs per valutazione LUT (R² 0,976; senza V05 8,49 µs e R² 0,846); V05 ne esegue 448 su 2.064 (tutti gli ingressi del primo strato fuori dominio) e impiega metà del tempo |
 | Memoria a runtime | SuperMini (fisico) | Stack netto di `forward()` 276 B; picco di heap del firmware 25.504 B; differenze da Wokwi ≤ 36 B |
 
-Sessioni fisiche: `results/supermini-timing-f0.log` e `results/supermini-f0.log`, run 1, acquisite dal relatore con la release `c3-04-timing-f0-r1` e `c3-03-f0` (SHA-256 dei binari in `results/supermini-release.json`). Nel log C3-04 il MAC è sostituito con `REDACTED`. Sessione Wokwi: `results/wokwi-timing-f0.log`, run 1, raccolta con il protocollo v1.1. Tutti i CSV sono generati con gli strumenti v1.3 (tag `c3-04-timing-f0-r3`). File derivati: `_trace.jsonl`, `_timing_raw.csv`, `_memory.csv`, `_summary.csv`. Tentativo precedente, dichiarato e non usato: `results/wokwi-timing-f0_attempt1_incomplete.log`, copiato durante la fase di misura, prima di `DONE`.
+Sessioni fisiche: `results/supermini-timing-f0.log` e `results/supermini-f0.log`, run 1, acquisite dal relatore con la release `c3-04-timing-f0-r1` e `c3-03-f0` (SHA-256 dei binari in `results/supermini-release.json`). Nel log C3-04 il MAC è sostituito con `REDACTED`. Sessione Wokwi: `results/wokwi-timing-f0.log`, run 1, raccolta con il protocollo v1.1. Tutti i CSV sono generati con gli strumenti v1.3 (tag `c3-04-timing-f0-r3`); la v1.4 (tag `c3-04`) aggiunge al modello di costo la verifica di sensibilità. File derivati: `_trace.jsonl`, `_timing_raw.csv`, `_memory.csv`, `_summary.csv`. Tentativo precedente, dichiarato e non usato: `results/wokwi-timing-f0_attempt1_incomplete.log`, copiato durante la fase di misura, prima di `DONE`.
 
 ## 4. Codice riutilizzato e contributo personale
 

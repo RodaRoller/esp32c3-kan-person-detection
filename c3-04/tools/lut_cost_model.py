@@ -11,7 +11,9 @@ layer_forward). Layer 1 inputs come from the reference file; the inputs of layer
 h3 of the session trace, which is identical on every platform.
 
 For each session it fits, over the 14 vectors, median time = a + b * N_lut by least squares, and reports a, b,
-R², the residuals, the leave-one-out error and the correlation between the residuals of the two sessions. The
+R², the residuals, the leave-one-out error and the correlation between the residuals of the two sessions. It
+also checks how much the slope depends on single vectors: it refits without each one and reports the fit
+without the most influential vector (V05, the only one far from N = 2,064), with its extrapolated time. The
 fit is descriptive: it shows how much of the time follows the number of LUT evaluations, not why each residual
 occurs. Only the standard library is used.
 
@@ -104,6 +106,25 @@ def fit(xs, ys):
             "loo_rmse": statistics.fmean([e * e for e in loo]) ** 0.5, "n": len(xs)}, pred, res
 
 
+def sensitivity(ids, xs, ys, full):
+    """Jackknife on the slope: refit without each vector; then the fit without the most influential one."""
+    base = fit(xs, ys)[0]
+    slopes = []
+    for i in range(len(xs)):
+        f = fit(xs[:i] + xs[i + 1:], ys[:i] + ys[i + 1:])[0]
+        slopes.append((f["b"], ids[i]))
+    worst = max(range(len(xs)), key=lambda i: abs(slopes[i][0] - base["b"]))
+    f = fit(xs[:worst] + xs[worst + 1:], ys[:worst] + ys[worst + 1:])[0]
+    others = [b for i, (b, _) in enumerate(slopes) if i != worst]
+    return {
+        "most_influential": ids[worst],
+        "without": {"a": f["a"], "b": f["b"], "r2": f["r2"], "n": f["n"],
+                    "lut_share_at_max_evals": f["b"] * full / (f["a"] + f["b"] * full),
+                    "predicted_excluded": f["a"] + f["b"] * xs[worst], "measured_excluded": ys[worst]},
+        "slope_range_without_one_other": [min(others), max(others)],
+    }
+
+
 def pearson(u, v):
     mu, mv = statistics.fmean(u), statistics.fmean(v)
     return (sum((a - mu) * (b - mv) for a, b in zip(u, v))
@@ -165,7 +186,11 @@ def main():
     for key in ("phys_us", "sim_us"):
         f = fits[key]
         f["lut_share_at_max_evals"] = f["b"] * full / (f["a"] + f["b"] * full)
+    ids_ok = [r["vector_id"] for r in rows]
+    fits["phys_us"]["sensitivity"] = sensitivity(ids_ok, n_lut, [r["phys_t_us_median"] for r in rows], full)
+    fits["sim_us"]["sensitivity"] = sensitivity(ids_ok, n_lut, [r["sim_t_us_median"] for r in rows], full)
     fits["residual_correlation_phys_sim"] = pearson(res_p, res_s)
+    fits["residual_same_sign"] = sum((p > 0) == (q > 0) for p, q in zip(res_p, res_s))
     fits["ratio_sim_phys"] = {"a": fits["sim_us"]["a"] / fits["phys_us"]["a"],
                               "b": fits["sim_us"]["b"] / fits["phys_us"]["b"]}
     fits["lut_evals_max"] = full
@@ -195,7 +220,16 @@ def main():
     if "phys_cycles" in fits:
         f = fits["phys_cycles"]
         print(f"SuperMini cycles: {f['a']:.0f} + {f['b']:.1f} x N_lut (R2 {f['r2']:.4f})")
-    print(f"correlation of the residuals, SuperMini vs Wokwi: {fits['residual_correlation_phys_sim']:.3f}")
+    print(f"correlation of the residuals, SuperMini vs Wokwi: {fits['residual_correlation_phys_sim']:.3f}; "
+          f"same sign in {fits['residual_same_sign']} of {len(rows)} vectors")
+    for key, label in (("phys_us", "SuperMini"), ("sim_us", "Wokwi")):
+        sens = fits[key]["sensitivity"]
+        w = sens["without"]
+        lo, hi = sens["slope_range_without_one_other"]
+        print(f"{label}, without {sens['most_influential']} (most influential): b {w['b']:.3f} us, R2 {w['r2']:.4f}, "
+              f"LUT share {100 * w['lut_share_at_max_evals']:.1f}%, {sens['most_influential']} extrapolated "
+              f"{w['predicted_excluded']:.0f} us vs {w['measured_excluded']:.0f} measured; "
+              f"without any other vector b stays in {lo:.3f}-{hi:.3f} us")
     print(f"-> {args.out}, {args.fit_out}")
 
 

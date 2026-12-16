@@ -248,6 +248,12 @@ class LutCostModelTest(Base):
         self.assertEqual(rows["V01_knots"]["edges_w0"], "1536")
         fit = json.loads((self.tmp / "fit.json").read_text(encoding="utf-8"))
         self.assertGreater(fit["phys_us"]["r2"], 0.95)
+        sens = fit["phys_us"]["sensitivity"]  # the supervisor's check: 8.49 us, R2 0.846, V05 16.66 ms
+        self.assertEqual(sens["most_influential"], "V05_out_of_domain")
+        self.assertAlmostEqual(sens["without"]["b"], 8.49, places=2)
+        self.assertAlmostEqual(sens["without"]["r2"], 0.846, places=3)
+        self.assertAlmostEqual(sens["without"]["predicted_excluded"] / 1000, 16.66, places=2)
+        self.assertEqual(fit["residual_same_sign"], 14)
 
 
 class ReportTablesTest(Base):

@@ -418,10 +418,31 @@ def tab_costo_lut_fit(fit_json):
         [f"Quota delle LUT a {num(full)} valutazioni", num(100 * p["lut_share_at_max_evals"], 1) + " %",
          num(100 * s["lut_share_at_max_evals"], 1) + " %", DASH],
     ]
+    if "sensitivity" in p and "sensitivity" in s:
+        sp, ss = p["sensitivity"], s["sensitivity"]
+        wp, ws = sp["without"], ss["without"]
+        vid = sp["most_influential"]
+        short = vid.split("_", 1)[0]
+        rows += [
+            [f"Senza `{short}` ({wp['n']} vettori): costo b (µs)", num(wp["b"], 3), num(ws["b"], 3),
+             num(ws["b"] / wp["b"], 2)],
+            [f"Senza `{short}`: R²", num(wp["r2"], 4), num(ws["r2"], 4), DASH],
+            [f"Senza `{short}`: quota delle LUT a {num(full)} valutazioni",
+             num(100 * wp["lut_share_at_max_evals"], 1) + " %", num(100 * ws["lut_share_at_max_evals"], 1) + " %",
+             DASH],
+            [f"Senza `{short}`: `{short}` estrapolato / misurato (ms)",
+             f"{num(wp['predicted_excluded'] / 1000, 2)} / {num(wp['measured_excluded'] / 1000, 3)}",
+             f"{num(ws['predicted_excluded'] / 1000, 1)} / {num(ws['measured_excluded'] / 1000, 1)}", DASH],
+            ["Costo b togliendo uno qualsiasi degli altri vettori (µs)",
+             "–".join(num(v, 3) for v in sp["slope_range_without_one_other"]),
+             "–".join(num(v, 3) for v in ss["slope_range_without_one_other"]), DASH],
+        ]
     text = table(["Retta t = a + b · N_LUT sulle mediane dei 14 vettori", "SuperMini (fisico)", "Wokwi (simulato)",
                   "Wokwi / SuperMini"], rows, f"`{fit_json.as_posix()}` (`tools/lut_cost_model.py`)")
-    return text + (f"\n\nCorrelazione di Pearson fra i residui delle due sessioni: "
-                   f"{num(f['residual_correlation_phys_sim'], 3)}.")
+    same = f.get("residual_same_sign")
+    return text + (f"\n\nResidui delle due sessioni: correlazione di Pearson "
+                   f"{num(f['residual_correlation_phys_sim'], 3)}"
+                   + (f"; stesso segno in {same} vettori su {p['n']}" if same is not None else "") + ".")
 
 
 MEMORY_ROWS = [

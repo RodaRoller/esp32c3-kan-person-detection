@@ -6,7 +6,23 @@
     "max_abs_residual": 1466.0724588781086,
     "loo_rmse": 811.1313583474013,
     "n": 14,
-    "lut_share_at_max_evals": 0.637656983456106
+    "lut_share_at_max_evals": 0.637656983456106,
+    "sensitivity": {
+      "most_influential": "V05_out_of_domain",
+      "without": {
+        "a": 12858.26727105807,
+        "b": 8.485287085915385,
+        "r2": 0.8455251167154965,
+        "n": 13,
+        "lut_share_at_max_evals": 0.5766393492408308,
+        "predicted_excluded": 16659.67588554816,
+        "measured_excluded": 15009.0
+      },
+      "slope_range_without_one_other": [
+        9.356567214352275,
+        9.529030924774814
+      ]
+    }
   },
   "sim_us": {
     "a": 88387.39826090077,
@@ -15,7 +31,23 @@
     "max_abs_residual": 10268.308613835601,
     "loo_rmse": 7250.33939532989,
     "n": 14,
-    "lut_share_at_max_evals": 0.579170368245383
+    "lut_share_at_max_evals": 0.579170368245383,
+    "sensitivity": {
+      "most_influential": "V05_out_of_domain",
+      "without": {
+        "a": 105276.53362405325,
+        "b": 50.461804758625966,
+        "r2": 0.7150010052997255,
+        "n": 13,
+        "lut_share_at_max_evals": 0.49731802936853564,
+        "predicted_excluded": 127883.42215591768,
+        "measured_excluded": 112646.0
+      },
+      "slope_range_without_one_other": [
+        58.54599227224654,
+        59.8166150139772
+      ]
+    }
   },
   "phys_cycles": {
     "a": 1764326.8077353123,
@@ -26,6 +58,7 @@
     "n": 14
   },
   "residual_correlation_phys_sim": 0.9821218997414485,
+  "residual_same_sign": 14,
   "ratio_sim_phys": {
     "a": 8.014336560875861,
     "b": 6.267587041524467
