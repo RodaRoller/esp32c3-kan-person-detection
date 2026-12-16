@@ -1,6 +1,6 @@
 {
   "git": {
-    "commit": "0fba61622e56d94e05c892d49dd71ad9187e0af6",
+    "commit": "b80be15a01d489c42fc66a8845ca167a719c5bf8",
     "modified_or_untracked": []
   },
   "binaries": {
@@ -114,8 +114,8 @@
   },
   "procedure": {
     "c3-04/C3-04_protocollo.md": {
-      "sha256": "1d0fc397b40a0ba70489b2e9a0722f0aadb236e76e590f7768fdb822dbed243d",
-      "bytes": 20688
+      "sha256": "6a90c6e13c4e2ede3be99de26a63ed281174c08cf97c3e12c3f5b4ad1e6c5d48",
+      "bytes": 21100
     },
     "c3-04/tools/csv_schema.py": {
       "sha256": "401dfa74ee9a27f3b670fee67f8db4e7d73bd2a0f2d550d7b61043a097a7b33e",
@@ -130,24 +130,24 @@
       "bytes": 9406
     },
     "c3-04/tools/report_tables.py": {
-      "sha256": "ecfc1d7b77269ae6fee485af1e486872e14ed50c48e21599412bad8d806e0986",
-      "bytes": 29122
+      "sha256": "6b98f06d260895495f9ad15905dcb2eff53c650bafc63adc34847fa3d56b2c11",
+      "bytes": 30470
     },
     "c3-04/tools/lut_cost_model.py": {
-      "sha256": "8e291529760eecf6223c02ba360e914ca924f94b2b4349f8ae01757db7b1c91b",
-      "bytes": 9850
+      "sha256": "6bbfd186d0e9ebd64f3b2c1c8fe132d3e2878b24d2cc69297d0822f10f223572",
+      "bytes": 12008
     },
     "c3-04/tools/make_figures.py": {
-      "sha256": "94c18b5dd089a217d39a334601d5b6555127044cf6fd9e026c3038f7d2143278",
-      "bytes": 12116
+      "sha256": "3622fd012f3e32cb31e9733b7a4c7a5d88233c6b8a2163acd6046fa8a12950d9",
+      "bytes": 12113
     },
     "c3-04/tools/freeze_manifest.py": {
       "sha256": "38213d3c4fc86c568b393353c17b42f1cac09061304a79541cbd089a74b1c52c",
       "bytes": 4455
     },
     "c3-04/tests/test_tools.py": {
-      "sha256": "ca2b268179c0c7a1f510c437078bc369c2eebdb3f16b7d7c56552d20fbd8e57d",
-      "bytes": 12868
+      "sha256": "2dabbebcbf0490966c11efc54881695fe907ab5b20794b045b3882857443df73",
+      "bytes": 13334
     },
     "c3-03/verify_trace.py": {
       "sha256": "4c455a3837f4aad32e0dd5c90126c694866e54033c6677d86a0e9eefcb73a12b",
